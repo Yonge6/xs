@@ -91,7 +91,11 @@ function show(key,original=false){
 function step(n){
  show(list[(list.indexOf(current)+n+list.length)%list.length].key)
 }
-viewer.addEventListener('close',()=>{viewer.innerHTML='';current=null})
+viewer.addEventListener('close',()=>{
+ viewer.innerHTML='';current=null
+ const url=new URL(location.href)
+ if(url.searchParams.has('film')){url.searchParams.delete('film');history.replaceState(null,'',url)}
+})
 viewer.addEventListener('click',e=>{if(e.target===viewer){const r=viewer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)viewer.close()}})
 let start
 viewer.addEventListener('touchstart',e=>{start=e.touches[0]},{passive:true})
@@ -141,4 +145,7 @@ window.addEventListener('hashchange',()=>{if(viewer.open)viewer.close();sort=0;a
 fetch('collection.json',{cache:'no-cache'}).then(r=>r.json()).then(data=>{
  all=[...data.videoArchive.map(v=>({...v,video:true})),...data.dailyArtwork.map(v=>({...v,video:false,genre:Number(v.day.slice(5,7))+' 月'}))].map(v=>({...v,key:v.file.id,tags:v.caption.match(/#[\p{L}\p{N}_]+/gu)||[]}))
  paint()
+ const requested=new URLSearchParams(location.search).get('film')
+ const entry=requested && list.find(v=>v.video && v.slug===requested)
+ if(entry) show(entry.key)
 }).catch(()=>$('#results').innerHTML='<p class="empty">作品加载失败，请刷新页面再试。</p>')
