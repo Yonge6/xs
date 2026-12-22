@@ -6,6 +6,7 @@
 <title>管理后台 · 溪山文化</title>
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="daily.css">
 </head>
 <body>
 <header><div class="shell">
@@ -16,6 +17,7 @@
 <main class="shell">
 <div class="intro"><div><div class="overline">溪山文化　 /　 内容运营</div><h1>管理后台</h1><p id="mode" role="status">正在读取工作区…</p></div><div id="actions"></div></div>
 <div id="stats"></div>
+<section id="daily" aria-label="一休每日出图与发布"></section>
 <section id="catalog" hidden>
 <div class="line"><h2>一休冥想 · 成品管理</h2><label class="search"><i data-lucide="search"></i><input type="search" aria-label="搜索作品" placeholder="搜索作品、配文或标签" id="keyword"></label></div>
 <div class="line"><div class="tabs" id="tabs"></div><span id="count"></span></div>
@@ -27,5 +29,6 @@
 <div id="toast" role="status"></div>
 <script src="lucide.min.js"></script>
 <script src="portal.js"></script>
+<script src="daily.js"></script>
 <script src="admin.js"></script>
 </body></html>

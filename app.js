@@ -249,6 +249,7 @@ function mountPortal(){
   const aside=document.querySelector('aside');
   aside.querySelector('.logo').innerHTML='<img width="39" height="39" src="mark.svg" alt=""><div>溪山文化<small>XISHAN STUDIO</small></div>';
   aside.querySelector('.grow').insertAdjacentHTML('beforebegin','<a class="manageSide" href="admin.html">'+icon('shield-check')+'管理后台</a>');
+  if(S.active===0)aside.querySelector('button[onclick="go(12)"]').insertAdjacentHTML('afterend','<a class="manageSide" href="admin.html#daily">'+icon('calendar-clock')+'每日自动化</a>');
   if(page===0&&S.active===0){
     const videos=XS.session.lib.videoArchive.filter(v=>!v.hidden), art=XS.session.lib.dailyArtwork.filter(v=>!v.hidden);
     const title=document.querySelector('.hero h1');
@@ -261,6 +262,19 @@ function mountPortal(){
       '<div class="shelfLinks">'+[['创意短片',videos,'films','clapperboard'],['每日一图',art,'art','images']].map(([name,rows,hash,symbol])=>
         '<a href="gallery.html#'+hash+'"><span class="shelfInfo">'+icon(symbol)+'<strong>'+name+'</strong><small>'+rows.length+(hash==='art'?' 张':' 支')+'</small></span>'+
         '<span class="shelfCovers">'+rows.slice(0,4).map(r=>'<img loading="lazy" alt="" src="'+XS.asset((r.thumb||r.file).id)+'">').join('')+'</span>'+icon('arrow-up-right')+'</a>').join('')+'</div>');
+    const recent=art[0];
+    document.querySelector('.shelfLinks').insertAdjacentHTML('afterend',
+      '<a class="workflowRow" href="admin.html#daily"><span class="dailyIcon">'+icon('calendar-clock')+'</span><div class="dailyTitle"><strong>每日出图与发布</strong><small>一休冥想 · 北京时间</small></div>'+
+      '<div class="dailyFlow"><span><b>08:30</b> 自动出图</span>'+icon('chevron-right')+'<span>定稿入库</span>'+icon('chevron-right')+'<span><b>20:30</b> 四平台发布核验</span></div>'+
+      '<div class="dailyCount"><span>查看流程'+icon('arrow-up-right')+'</span><small>'+(recent?'最新作品 '+esc(recent.day):'查看成品库')+'</small></div></a>');
+    const slot=document.querySelector('.dailyCount');
+    if(admin)XS.request('yixiu').then(({today,rows})=>{
+      const row=rows[0];
+      if(!row||!slot.isConnected)return;
+      const channels=Object.values(row.channels),count=s=>channels.filter(x=>x.status===s).length;
+      slot.innerHTML='<span>发布状态 '+icon('arrow-up-right')+'</span><small>'+esc(row.day.slice(5))+' · 已发布 '+count('published_verified')+'/4'+(count('blocked')?' · 受阻 '+count('blocked'):'')+'</small>';
+      lucide.createIcons();
+    }).catch(()=>{slot.querySelector('small').textContent='状态暂未读取'});
   }
   lucide.createIcons();
 }

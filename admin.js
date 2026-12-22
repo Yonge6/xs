@@ -38,7 +38,7 @@ function signIn(change=false){
     if(change&&data.next!==data.repeat)throw Error('两次输入的新密码不一致。');
     await XS.request(change?'password':'login',{password:data.password,next:data.next});
     XS.announce();
-    history.replaceState(null,"","admin.html");location.reload();
+    history.replaceState(null,'',location.hash==='#daily'?'admin.html#daily':'admin.html');location.reload();
   });
  dialog.querySelector('[name=password]').focus();
 }
@@ -89,7 +89,7 @@ function edit(v){
     const parts=data.tags.trim().split(/[\s,，]+/u);
     if(!data.caption.trim()||!parts.every(t=>/^#[\p{L}\p{N}_]+$/u.test(t)))throw Error('请填写文案，标签以 # 开头，多个标签用空格分隔。');
     XS.session.lib=await XS.request('catalog',{rev:XS.session.lib.rev,id:v.file.id,title:data.title,caption:data.caption.trim()+'\n\n'+parts.join(' '),hidden:!data.visible});
-    fill();note('成品库已更新');
+    fill();flow.syncEdit();note('成品库已更新');
   });
 }
 $('#tabs').onclick=e=>{const tab=e.target.closest('[data-tab]');if(tab){filter=+tab.dataset.tab;pageSize=12;paint()}};
@@ -104,6 +104,7 @@ async function initAdmin(){
  else $('#login').onclick=()=>signIn(false);
  $('#actions').innerHTML='<a class="border" href="./#5">'+icon('library-big')+'品牌资料</a><a class="border" href="./#3">'+icon('clipboard-check')+'内容审核</a><a class="border" href="./#7">'+icon('coins')+'积分流水</a>';
  fill();
+ await flow.start();
  if(online&&!admin&&location.hash==='#login')signIn(false);
 }
 initAdmin().catch(e=>{$('#mode').textContent=e.message});

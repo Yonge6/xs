@@ -145,10 +145,27 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/'&&e.target.tagName!=='INPUT'){e.preventDefault();search(true)}
 })
 window.addEventListener('hashchange',()=>{if(viewer.open)viewer.close();sort=0;activeTag='';search(false);window.scrollTo(0,0)})
-fetch('collection.json',{cache:'no-cache'}).then(r=>r.json()).then(data=>{
+let collectionVersion=''
+async function loadCollection(){
+ if(viewer.open||document.hidden&&collectionVersion)return
+ const res=await fetch('collection.json',{cache:'no-cache'})
+ if(!res.ok)throw Error('加载失败')
+ const data=await res.json(),version=JSON.stringify(data)
+ if(collectionVersion===version||viewer.open)return
+ const first=!collectionVersion
+ collectionVersion=version
  all=[...data.videoArchive.map(v=>({...v,video:true})),...data.dailyArtwork.map(v=>({...v,video:false,genre:Number(v.day.slice(5,7))+' 月'}))].map(v=>({...v,key:v.file.id,tags:v.caption.match(/#[\p{L}\p{N}_]+/gu)||[]}))
  paint()
+ if(!first)return
  const requested=new URLSearchParams(location.search).get('film')
  const entry=requested && list.find(v=>v.video && v.slug===requested)
  if(entry) show(entry.key)
-}).catch(()=>$('#results').innerHTML='<p class="empty">作品加载失败，请刷新页面再试。</p>')
+}
+function checkCollection(){
+ loadCollection().catch(()=>{if(!collectionVersion)$('#results').innerHTML='<p class="empty">作品加载失败，请刷新页面再试。</p>'})
+}
+checkCollection()
+if(location.hostname==='xs.wonderelian.com'||location.hostname==='127.0.0.1'){
+ setInterval(checkCollection,120000)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkCollection()})
+}
