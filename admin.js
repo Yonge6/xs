@@ -102,9 +102,10 @@ async function initAdmin(){
  $('#account').innerHTML=admin?'<button id="password">修改密码</button><button class="border" id="exit">退出登录</button>':'<button class="primary" id="login">'+icon('lock-keyhole')+(online?'管理员登录':'前往正式站')+'</button>';
  if(admin){$('#exit').onclick=XS.leave;$('#password').onclick=()=>signIn(true)}
  else $('#login').onclick=()=>signIn(false);
- $('#actions').innerHTML='<a class="border" href="./#5">'+icon('library-big')+'品牌资料</a><a class="border" href="./#3">'+icon('clipboard-check')+'内容审核</a><a class="border" href="./#7">'+icon('coins')+'积分流水</a>';
+ $('#actions').innerHTML='<a class="border" href="./#14">'+icon('chart-no-axes-combined')+'流量增长</a><a class="border" href="./#5">'+icon('library-big')+'品牌资料</a><a class="border" href="./#3">'+icon('clipboard-check')+'内容审核</a><a class="border" href="./#7">'+icon('coins')+'积分流水</a>';
  fill();
  await flow.start();
  if(online&&!admin&&location.hash==='#login')signIn(false);
 }
+const flow=createDaily($('#daily'),{dialog,modal,note,edit,signIn:()=>{location.hash='daily';signIn(false)},refresh,fill,items:()=>records});
 initAdmin().catch(e=>{$('#mode').textContent=e.message});

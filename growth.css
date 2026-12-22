@@ -1,0 +1,41 @@
+.growthJump{width:100%;display:flex;justify-content:space-between;border-radius:12px;padding:13px 18px;background:#1d483d;color:#fbfff8;margin-top:15px;gap:13px}
+.growthJump:hover{background:#245a49;color:#fff}
+.growthJump span{display:flex;align-items:center;gap:9px}.growthJump span:nth-child(2){font-size:13px;margin-right:auto;color:#dceae0;border-left:1px solid #628478;padding-left:18px}.growthJump span:last-child{font-size:13px}
+.growth{--soft:#e9f0e9;color:#19382e}
+.gHead,.gLine,.gMeasure,.gRow,.gBar,.gTabs,.gTask,.gRefs{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.gHead{padding:4px 0 22px;flex-wrap:wrap}
+.gHead h1{font:700 30px/1.5 "Songti SC",STSong,serif;margin-bottom:3px}.gHead p,.gNote{color:#607369;margin:0;overflow-wrap:anywhere;font-size:13px}
+.gTabs{gap:20px;border-bottom:1px solid #d6dfd5;justify-content:start;overflow:auto;scrollbar-width:none;margin-bottom:19px}
+.gTabs button{white-space:nowrap;background:transparent;border-bottom:2px solid transparent;color:#5a7066;border-radius:0;padding:9px 6px 12px}
+.gTabs .on,.gTabs button:hover{color:#104d3d;border-color:var(--g)}
+.gBox,.gTiles>div{background:#fff;border:1px solid #e0e6de;border-radius:14px;padding:20px 22px;min-width:0}
+.gBox+.gBox,.gSplit+.gBox,.gContent>.gNote+.gTiles{margin-top:15px}
+.gLine{margin-bottom:12px;flex-wrap:wrap}.gLine h2{font-size:17px;margin:0}
+.gLine button,.gRow button,.gBox>.outline{padding:7px 12px;font-size:13px}
+.gBox>.outline,.gBox>input{margin-top:14px}
+.gTiles,.gSplit{display:grid;gap:14px}
+.gTiles{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+.gTiles>div:first-child{background:#1c493d;color:#fff}.gTiles>div:first-child small{color:#dfefdd}
+.gTiles strong{display:block;font:500 31px/1.5 Georgia,"Songti SC",serif;overflow-wrap:anywhere;margin:4px 0}
+.gTiles small{font-size:12px}.gSplit{grid-template-columns:1.35fr 1fr}
+.gSplit>.gBox+.gBox{margin:0}
+.gTask{width:100%;padding:15px 0;gap:14px;text-align:left;border-radius:0;white-space:normal;overflow-wrap:anywhere}
+.gTask em{font:600 12px/1.4 Georgia,"PingFang SC",serif;display:grid;place-items:center;flex-shrink:0;background:var(--soft);border-radius:10px;width:49px;height:49px;color:var(--g)}
+.gTask:nth-child(3) em{color:#875037;background:#f8ece1}.gTask:nth-child(4) em{color:#46647d;background:#ebf0f5}
+.gTask span{flex:1;min-width:0}.gTask:last-child{padding-bottom:5px}.gTask svg{color:#779184}
+.gTask .gNote,.gRow .gNote{font-size:12px;margin-top:5px}
+.gMeasure,.gRow{padding:14px 0;overflow-wrap:anywhere}
+.gMeasure+.gMeasure,.gTask+.gTask,.gRow+.gRow,.gNote+.gRow,.gNote+.gMeasure{border-top:1px solid var(--line)}
+.gMeasure span,.gMeasure small{color:#587066}.gMeasure small{margin-left:auto}
+.gMeasure b{font:500 20px Georgia,serif;white-space:nowrap}
+.gRow h3,.gBox h3{margin:4px 0;font-size:15px}.gRow p{margin:4px 0;color:#5f746a}
+.gRow>div{min-width:0}.gRow>.flex{flex-shrink:0}
+.growth a{display:inline-flex;align-items:center;gap:3px;font-size:13px;text-decoration:none;color:#2d705e;max-width:100%;overflow-wrap:anywhere}
+.growth a:hover{text-decoration:underline}.growth a svg{width:14px}
+.gEmpty{display:grid;place-items:center;text-align:center;color:#627b6e;font-size:13px;background:#f5f8f4;border-radius:10px;padding:23px;margin-top:16px}
+.gAudit{max-height:530px;overflow:auto;padding-right:8px}.gRow[hidden]{display:none}
+.gBar{font-size:13px;gap:14px;margin-bottom:10px}.gBar span{width:39%;overflow-wrap:anywhere}.gBar i{flex:1;height:6px;background:#e9eee9;border-radius:9px;overflow:hidden}.gBar b{display:block;height:100%;background:#658e7b}.gBar strong{font-family:Georgia}
+.gRefs{justify-content:flex-start;margin-top:14px;flex-wrap:wrap}.gSources{display:grid;grid-template-columns:1fr 1fr;gap:5px 18px;margin:15px 0}.gSources label{margin:0}
+@media(max-width:1130px){.gSplit{grid-template-columns:1fr}.gRow,.gMeasure{flex-wrap:wrap}.gRow>.flex{flex-shrink:1}.gTiles>div{padding:15px}.gTiles strong{font-size:26px}}
+@media(max-width:910px){.gTiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.gHead{gap:10px}.gBox{padding:16px}.gHead h1{font-size:26px}.gTabs{gap:9px}.gLine h2{font-size:16px}}
+@media(max-width:600px){.gTask em{width:39px;height:39px;font-size:11px}.gTask{gap:10px}.gTiles small{font-size:11px}.gTabs button{font-size:13px}.gHead p{font-size:12px}.gRow>.flex{gap:6px}.gRow button,.gLine button{padding:7px 9px;font-size:12px}.gLine{gap:7px}.gMeasure{gap:10px}.gMeasure small{margin:0}.gRefs{gap:10px}.growthJump span:nth-child(2){display:none}.growthJump{padding:13px}.growthJump span:last-child{font-size:12px}.gBox h3{font-size:14px}.gTabs{margin-right:-8px}.gHead .flex button{font-size:12px}.gContent>.gNote{font-size:12px}}

@@ -6,3 +6,5 @@
 
 @media(max-width:550px){.subtitle{display:none}article small{white-space:nowrap}}
 @media(max-width:370px){article small{white-space:normal}}
+
+#actions{flex-wrap:wrap} @media(max-width:570px){#actions a{font-size:12px;padding:7px}#actions svg{display:none}}

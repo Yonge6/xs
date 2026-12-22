@@ -69,7 +69,7 @@ const nav = [
     "工作区设置",
     "内容企划",
     "发布复盘",
-    "成品库",
+    "成品库","每日自动化","流量增长",
   ],
   icons = [
     "layout-dashboard",
@@ -84,7 +84,7 @@ const nav = [
     "settings-2",
     "layers",
     "chart-no-axes-combined",
-    "gallery-horizontal-end",
+    "gallery-horizontal-end","calendar-clock","chart-no-axes-combined",
   ];
 const types = [
     "小红书笔记",
@@ -239,6 +239,7 @@ async function api(path,data) {
 }
 function mountPortal(){
   const admin=XS.session.admin;
+  if(page===0)growthHome();
   const header=document.querySelector('header');
   const group=header.querySelector('.flex:last-child');
   group.innerHTML='<button class="spaceMode" onclick="go(9)" title="查看保存方式">'+icon(admin?'cloud-check':'monitor')+'<span>'+(admin?'管理员 · 云端保存':'访客体验 · 本机保存')+'</span></button>'+
@@ -249,7 +250,6 @@ function mountPortal(){
   const aside=document.querySelector('aside');
   aside.querySelector('.logo').innerHTML='<img width="39" height="39" src="mark.svg" alt=""><div>溪山文化<small>XISHAN STUDIO</small></div>';
   aside.querySelector('.grow').insertAdjacentHTML('beforebegin','<a class="manageSide" href="admin.html">'+icon('shield-check')+'管理后台</a>');
-  if(S.active===0)aside.querySelector('button[onclick="go(12)"]').insertAdjacentHTML('afterend','<a class="manageSide" href="admin.html#daily">'+icon('calendar-clock')+'每日自动化</a>');
   if(page===0&&S.active===0){
     const videos=XS.session.lib.videoArchive.filter(v=>!v.hidden), art=XS.session.lib.dailyArtwork.filter(v=>!v.hidden);
     const title=document.querySelector('.hero h1');
@@ -264,15 +264,15 @@ function mountPortal(){
         '<span class="shelfCovers">'+rows.slice(0,4).map(r=>'<img loading="lazy" alt="" src="'+XS.asset((r.thumb||r.file).id)+'">').join('')+'</span>'+icon('arrow-up-right')+'</a>').join('')+'</div>');
     const recent=art[0];
     document.querySelector('.shelfLinks').insertAdjacentHTML('afterend',
-      '<a class="workflowRow" href="admin.html#daily"><span class="dailyIcon">'+icon('calendar-clock')+'</span><div class="dailyTitle"><strong>每日出图与发布</strong><small>一休冥想 · 北京时间</small></div>'+
+      '<button type="button" class="workflowRow" onclick="go(13)"><span class="dailyIcon">'+icon('calendar-clock')+'</span><div class="dailyTitle"><strong>每日出图与发布</strong><small>一休冥想 · 北京时间</small></div>'+
       '<div class="dailyFlow"><span><b>08:30</b> 自动出图</span>'+icon('chevron-right')+'<span>定稿入库</span>'+icon('chevron-right')+'<span><b>20:30</b> 四平台发布核验</span></div>'+
-      '<div class="dailyCount"><span>查看流程'+icon('arrow-up-right')+'</span><small>'+(recent?'最新作品 '+esc(recent.day):'查看成品库')+'</small></div></a>');
+      '<div class="dailyCount"><span>查看流程'+icon('arrow-down-right')+'</span><small>'+(recent?'最新作品 '+esc(recent.day):'查看成品库')+'</small></div></button>');
     const slot=document.querySelector('.dailyCount');
     if(admin)XS.request('yixiu').then(({today,rows,accountCheck})=>{
       const row=rows[0];
       if(!row||!slot.isConnected)return;
       const channels=Object.values(row.channels),count=s=>channels.filter(x=>x.status===s).length;
-      slot.innerHTML='<span>发布状态 '+icon('arrow-up-right')+'</span><small>'+esc(row.day.slice(5))+' · 已发布 '+count('published_verified')+'/4'+(count('blocked')?' · 受阻 '+count('blocked'):'')+'</small>';
+      slot.innerHTML='<span>发布状态 '+icon('arrow-down-right')+'</span><small>'+esc(row.day.slice(5))+' · 已发布 '+count('published_verified')+'/4'+(count('blocked')?' · 受阻 '+count('blocked'):'')+'</small>';
       if(accountCheck?.channels.instagram==='login')slot.querySelector('small').textContent='Instagram 待登录';
       lucide.createIcons();
     }).catch(()=>{slot.querySelector('small').textContent='状态暂未读取'});
@@ -305,6 +305,7 @@ async function init() {
   B = S.brands[S.active];
   if (!d.state) await sync();
   await renew();
+  if(/^#14\/[1-4]$/.test(location.hash))return Growth.open(+location.hash.slice(-1));
   go(+location.hash.slice(1).split("/")[0] || 0, location.hash.split("/")[1]);
 }
 const plans = ["基础版", "进阶版", "高级版"],
@@ -355,7 +356,7 @@ function go(p, pane = "daily") {
   filmFilter = "";
   if (p !== 10) studioDraft = null;
   if (p !== 11) reviewFilter = "";
-  page = nav[p] ? p : 0;
+  page = nav[p] && !(p===13 && S.active!==0) ? p : 0;
   location.replace("#" + page + (galleryPane === "daily" ? "" : "/" + galleryPane));
   cat = -1;
   filter = "";
@@ -364,7 +365,7 @@ function go(p, pane = "daily") {
     '<div class="logo">' +
     icon("mountain-snow") +
     "<div>溪山文化<small>XISHAN CULTURE</small></div></div>" +
-    [0, 10, 3, 12, 11, 1, 2, 4, 5, 6, 7, 8, 9]
+    [0,14,10,3,12,...(S.active===0?[13]:[]),11,1,2,4,5,6,7,8,9]
       .map(
         (i) =>
           (({
@@ -459,7 +460,7 @@ function jobs(home = false) {
       .map((j, i) => [
         badge(symbols[j.k], j.k) +
           btn(esc(j.title), "edit(" + i + ")", "", "jobLink"),
-        (j.creative?'创意短片':types[j.k]),
+        (j.growthId?'搜索落地页':j.creative?'创意短片':types[j.k]),
         jobTag(j),
         esc(j.time),
         nextAction(j, i),
@@ -560,9 +561,10 @@ function landscape() {
   }
 }
 function render() {
+  stopInlineDaily();
   releasePreviews();
   $("section").innerHTML =
-    page === 12
+    page===13 ? dailyScreen() : page===14 ? growthScreen() : page === 12
       ? gallery()
       : page === 10
         ? studio()
@@ -603,6 +605,8 @@ function render() {
                       : settings();
   if (page === 8 && $("[name=tier]")) calcInit();
   if (page === 10 && studioDraft) bindStudio();
+  if(page===13)startInlineDaily();
+  if(page===14)mountGrowth();
   if (page === 12) loadPreviews();
   landscape();
   lucide.createIcons();
@@ -963,7 +967,7 @@ function create(k) {
 function edit(i) {
   const j = B.jobs[i];
   modal(
-    (j.creative?'创意短片':types[j.k]) + " · " + states[j.s],
+    (j.growthId?'搜索落地页':j.creative?'创意短片':types[j.k]) + " · " + states[j.s],
     "<small>" +
       esc(j.model || "本地示例") +
       '</small><details><summary>创作要求与引用</summary><p class="pre">' +

@@ -1,19 +1,26 @@
 // Only the administrator receives the private platform ledger.
-const flow = (() => {
-  const root = document.getElementById('daily');
+function createDaily(root, options){
+  const {dialog,modal,note,edit,signIn,refresh,fill,items}=options;
+  let timer,watch,stopped=false;
+  function footer(){
+    if(!options.browse)return;
+    const trigger=root.querySelector('.flowFoot a');
+    trigger.outerHTML='<button type="button" class="link" id="browseDays">浏览每日一图 '+icon('arrow-down')+'</button>';
+    root.querySelector('#browseDays').onclick=options.browse
+  }
   const networks = {instagram:'Instagram',pinterest:'Pinterest',tiktok:'TikTok',youtube:'YouTube'};
   const labels = {asset_ready:'素材就绪',draft_saved_verified:'已存草稿',scheduled_verified:'已排期',published_verified:'已发布',blocked:'受阻',paused_by_user:'已暂停',queued_for_heartbeat:'等待执行',unverified:'待核验'};
   const notes = {login:'账号需要重新登录。',verification:'需要完成平台验证。',handoff:'当时浏览器由用户接管，平台状态未核验。',blocked:'平台操作受阻，请在原任务中检查。',paused:'原任务已暂停。',missing:'未收到平台回执。',conflict:'平台记录与排期清单不一致。',evidence:'缺少可核验的排期时间或公开链接。'};
   const clock = (value,day=false) => value?new Date(value).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(day?5:11,16):'—';
-  let report, selected, loading=false;
+  let report, selected=options.initial, loading=false;
   function guest(){
     root.innerHTML=`<div class="flowHead"><h2>${icon('calendar-clock')}一休冥想 · 每日自动化</h2><button class="primary" id="enterDaily">${icon('lock-keyhole')}登录查看发布状态</button></div>
     <div class="journey"><div><b>08:30</b><strong>每日出图</strong><p>生成一张品牌日图，核对画面与品牌标识。</p></div>
     <div><b>定稿后</b><strong>自动入库</strong><p>同一张图匹配四份平台文案，校验后收录到成品库。</p></div>
     <div><b>20:30</b><strong>发布与核验</strong><p>核对平台排期、账号与公开链接，逐个平台记录结果。</p></div></div>
     <div class="flowFoot"><p>北京时间　·　Instagram / Pinterest / TikTok / YouTube</p><a href="gallery.html#art">浏览每日一图 ${icon('arrow-up-right')}</a></div>`;
-    root.querySelector('#enterDaily').onclick=()=>{location.hash='daily';signIn(false)};
-    refresh();
+    root.querySelector('#enterDaily').onclick=()=>{signIn(false)};
+    footer();refresh();
   }
   function draw(){
     const {rows,today,synced}=report;
@@ -47,10 +54,10 @@ const flow = (() => {
       </div>
      </div>
      <div class="flowFoot"><p>平台状态取自原任务的核验记录。成品入库不代表已在社媒发布。</p><a href="gallery.html#art">查看每日一图 ${icon('arrow-up-right')}</a></div>`;
-    root.querySelector('#pickDay').onchange=e=>{selected=e.target.value;draw()};
+    root.querySelector('#pickDay').onchange=e=>{selected=e.target.value;options.select?.(selected);draw()};
     root.querySelector('#pullDaily').onclick=()=>load(true);
     root.querySelector('#editDaily').onclick=()=>{
-      const item=records.find(r=>r.file.id===row.image);
+      const item=items().find(r=>r.file.id===row.image);
       if(item)edit(item);else location.reload();
     };
     for(const button of root.querySelectorAll('[data-network]')){
@@ -61,14 +68,16 @@ const flow = (() => {
         });
       }
     }
-    refresh();
+    footer();refresh();
   }
   async function load(force=false){
+    if(stopped)return;
     if(!XS.session.admin){guest();return}
     if(loading||dialog.open)return;
     loading=true;
     try{
       const incoming=await XS.request('yixiu');
+      if(stopped)return;
       if(force||!report||incoming.accountCheck?.at!==report.accountCheck?.at||incoming.synced!==report.synced||incoming.today!==report.today){
         if(report){XS.session.lib=await XS.request('catalog');fill()}
         report=incoming;draw();
@@ -78,21 +87,22 @@ const flow = (() => {
     finally{loading=false}
   }
   function syncEdit(){
-    if(!report)return;
+    if(!report||stopped)return;
     for(const r of report.rows){
-      const v=records.find(v=>v.file.id===r.image);
+      const v=items().find(v=>v.file.id===r.image);
       if(v){r.hidden=!!v.hidden;r.title=v.title}
     }
     draw();
   }
   function focus(){if(location.hash==='#daily')root.scrollIntoView({block:'start'})}
   async function start(){
-    await load();focus();
+    await load();if(stopped)return;focus();
     window.addEventListener('hashchange',focus);
     if(XS.session.admin){
-      const watch=()=>{if(!document.hidden&&!root.contains(document.activeElement))load()};
-      setInterval(watch,90000);document.addEventListener('visibilitychange',watch);
+      watch=()=>{if(!document.hidden&&!root.contains(document.activeElement))load()};
+      timer=setInterval(watch,90000);document.addEventListener('visibilitychange',watch);
     }
   }
-  return {start,syncEdit}
-})();
+  function dispose(){stopped=true;clearInterval(timer);if(watch)document.removeEventListener('visibilitychange',watch);window.removeEventListener('hashchange',focus)}
+  return {start,syncEdit,dispose}
+}

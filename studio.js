@@ -11,6 +11,7 @@ function stamp(records) {
   }));
 }
 function outdated(job) {
+  if(job.growthId&&Growth.changed(job))return true;
   return job.sources?.some(
     (s) =>
       !B.items.some(
@@ -582,7 +583,7 @@ function logResult(i) {
     "<p>" +
       esc(j.title) +
       '</p><p class="notice">仅记录实际发布情况，不会代发。数据按同一发布时间窗口累计填写，重复保存将更新原记录。</p>' +
-      (j.campaign
+      (j.campaign||j.growthId
         ? "<h3>" + esc(j.platform + " · " + j.goal) + "</h3>"
         : '<div class="grid two">' +
           field("platform", "平台", r.platform, channelsList) +
@@ -730,9 +731,7 @@ function reviewPage() {
   return (
     '<div class="row"><div>' +
     head("发布复盘", "先审核稿件，再手动登记发布与效果。") +
-    ((window.previewMode ? S.active===0 : B.name==="一休冥想 · 实测")
-      ? '<p><a href="https://xs.wonderelian.com/admin.html#daily">'+icon("calendar-clock")+' 一休每日出图与四平台发布状态 ↗</a></p>'
-      : "") +
+    (window.previewMode && S.active===0 ? btn("查看每日自动化","go(13)","calendar-clock","outline") : "") +
     "</div>" +
     btn("新建企划", "startStudio()", "plus", "primary") +
     "</div>" +
@@ -773,7 +772,7 @@ function reviewPage() {
         const i = B.jobs.indexOf(j);
         return [
           btn(esc(j.title), "edit(" + i + ")", "", "jobLink"),
-          (j.creative?'创意短片':types[j.k]),
+          (j.growthId?'搜索落地页':j.creative?'创意短片':types[j.k]),
           jobTag(j),
           esc(j.result?.period || "—"),
           nextAction(j, i),
@@ -812,7 +811,7 @@ function exportReview() {
       const r = j.result || {};
       return [
         j.title,
-        (j.creative?'创意短片':types[j.k]),
+        (j.growthId?'搜索落地页':j.creative?'创意短片':types[j.k]),
         j.variant,
         states[j.s],
         r.platform || j.platform,

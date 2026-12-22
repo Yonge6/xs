@@ -29,3 +29,12 @@ aside button,.manageSide{flex-shrink:0}
 @media(max-width:1100px){.workflowRow{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px}.dailyFlow{grid-row:2;grid-column:1/-1;margin:0;justify-content:center;padding-top:10px;border-top:1px solid #d5e1d6}.dailyCount{grid-row:1;grid-column:3}}
 @media(max-width:600px){.workflowRow{padding:13px;margin-top:10px;gap:10px}.dailyFlow{font-size:11px;gap:4px;justify-content:space-between}.dailyFlow b{font-size:11px;margin:0}.dailyFlow svg{width:11px;flex-shrink:1}.dailyFlow span{white-space:nowrap}.dailyCount,.dailyTitle strong{font-size:13px}.dailyIcon{padding:7px}.workflowRow small{font-size:10px}.dailyCount span{gap:4px}.dailyCount span svg{width:15px}}
 @media(max-width:375px){.dailyIcon{display:none}.workflowRow{grid-template-columns:1fr auto}.dailyCount{grid-column:2}.dailyFlow{gap:1px;font-size:10px}.dailyFlow b{font-size:10px}}
+button.workflowRow{width:100%;justify-content:start;text-align:left}
+.inlineDaily{min-width:0;max-width:100%}.inlineDaily #daily{margin:0 0 24px}.inlineDaily .flowArt small,.inlineDaily .network small{display:block}.inlineDaily .flowHead h2{margin:0}.inlineDaily .flowHead p{margin:5px 0 0}
+.inlineDaily .link{border:0;padding-left:0;color:var(--g);background:none}.inlineDaily .flowFoot .link{min-width:max-content}
+.dayCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-top:12px;scroll-margin-top:90px}
+.dayTile{background:none;border:0;height:auto;min-width:0;padding:0;display:flex;flex-direction:column;gap:5px;align-items:flex-start;white-space:normal;text-align:left}
+.dayTile:hover img{box-shadow:0 3px 16px #12362e26;transform:translateY(-2px)}.dayTile img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:11px;transition:.2s}
+.dayTile strong{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}.dailyZoom{max-height:42vh;max-width:100%;margin:auto;display:block;border-radius:12px}
+@media(max-width:600px){.dayCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 10px}.inlineDaily .flowTools select{width:60%}.dayTile strong{font-size:13px}.inlineDaily .network>.link{font-size:12px;padding-right:0}.inlineDaily .flowTools{gap:4px}.inlineDaily .flowTools button{padding:6px}.inlineDaily .network{grid-template-columns:90px minmax(0,1fr) 30px}}
+@media(max-width:355px){header .spaceLink svg{display:none}header .spaceLink{padding:6px 5px}header .flex{gap:2px}}

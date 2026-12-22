@@ -158,7 +158,8 @@ async function loadCollection(){
  paint()
  if(!first)return
  const requested=new URLSearchParams(location.search).get('film')
- const entry=requested && list.find(v=>v.video && v.slug===requested)
+ const id=new URLSearchParams(location.search).get('work')
+ const entry=id?list.find(v=>v.key===id):requested && list.find(v=>v.video && v.slug===requested)
  if(entry) show(entry.key)
 }
 function checkCollection(){
