@@ -268,11 +268,12 @@ function mountPortal(){
       '<div class="dailyFlow"><span><b>08:30</b> 自动出图</span>'+icon('chevron-right')+'<span>定稿入库</span>'+icon('chevron-right')+'<span><b>20:30</b> 四平台发布核验</span></div>'+
       '<div class="dailyCount"><span>查看流程'+icon('arrow-up-right')+'</span><small>'+(recent?'最新作品 '+esc(recent.day):'查看成品库')+'</small></div></a>');
     const slot=document.querySelector('.dailyCount');
-    if(admin)XS.request('yixiu').then(({today,rows})=>{
+    if(admin)XS.request('yixiu').then(({today,rows,accountCheck})=>{
       const row=rows[0];
       if(!row||!slot.isConnected)return;
       const channels=Object.values(row.channels),count=s=>channels.filter(x=>x.status===s).length;
       slot.innerHTML='<span>发布状态 '+icon('arrow-up-right')+'</span><small>'+esc(row.day.slice(5))+' · 已发布 '+count('published_verified')+'/4'+(count('blocked')?' · 受阻 '+count('blocked'):'')+'</small>';
+      if(accountCheck?.channels.instagram==='login')slot.querySelector('small').textContent='Instagram 待登录';
       lucide.createIcons();
     }).catch(()=>{slot.querySelector('small').textContent='状态暂未读取'});
   }

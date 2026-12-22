@@ -3,7 +3,7 @@ const flow = (() => {
   const root = document.getElementById('daily');
   const networks = {instagram:'Instagram',pinterest:'Pinterest',tiktok:'TikTok',youtube:'YouTube'};
   const labels = {asset_ready:'素材就绪',draft_saved_verified:'已存草稿',scheduled_verified:'已排期',published_verified:'已发布',blocked:'受阻',paused_by_user:'已暂停',queued_for_heartbeat:'等待执行',unverified:'待核验'};
-  const notes = {handoff:'等待原浏览器交还操作权限，平台状态未核验。',blocked:'平台操作受阻，请在原任务中检查。',paused:'原任务已暂停。',missing:'未收到平台回执。',conflict:'平台记录与排期清单不一致。',evidence:'缺少可核验的排期时间或公开链接。'};
+  const notes = {login:'账号需要重新登录。',verification:'需要完成平台验证。',handoff:'当时浏览器由用户接管，平台状态未核验。',blocked:'平台操作受阻，请在原任务中检查。',paused:'原任务已暂停。',missing:'未收到平台回执。',conflict:'平台记录与排期清单不一致。',evidence:'缺少可核验的排期时间或公开链接。'};
   const clock = (value,day=false) => value?new Date(value).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(day?5:11,16):'—';
   let report, selected, loading=false;
   function guest(){
@@ -27,11 +27,15 @@ const flow = (() => {
      <div class="flowTools"><select aria-label="查看日期" id="pickDay">${rows.map(r=>'<option value="'+esc(r.day)+'" '+(r.day===row.day?'selected':'')+'>'+esc(r.day)+(r.day===today?' · 今天':'')+'</option>').join('')}</select>
      <button class="border" id="pullDaily" title="刷新发布状态" aria-label="刷新发布状态">${icon('refresh-cw')}</button></div></div>
      <div class="flowNotice"><strong>${esc(today.slice(5))} · ${headline}</strong><span>最近同步　${clock(synced,true)}</span></div>
+     ${report.accountCheck?'<div class="accountCheck"><b>'+clock(report.accountCheck.at)+' 账号检查</b>'+Object.entries(networks).map(([key,name])=>{
+        const state=report.accountCheck.channels[key]
+        return '<span class="'+(state==='login'?'attention':'')+'">'+name+' · '+({login:'待登录',access:'已见操作入口'}[state]||'待核验')+'</span>'
+     }).join('')+'</div>':''}
      <div class="flowGrid">
       <div class="flowArt"><img src="${XS.asset(row.image)}" alt="${esc(row.title)}">
         <div><strong>${esc(row.title)}</strong><p>${esc(row.day)} · ${row.hidden?'成品已隐藏':'已入成品库'}</p><button class="link" id="editDaily">${icon('pencil-line')}编辑成品</button></div>
       </div>
-      <div class="flowStates"><div class="rollup"><b>${esc(row.day)} · 平台回执</b><span>已发布 ${counts('published_verified')}/4　已排期 ${counts('scheduled_verified')}　受阻 ${counts('blocked')}</span></div>
+      <div class="flowStates"><div class="rollup"><b>${esc(row.day)} · 平台回执</b><span>已核验发布 ${counts('published_verified')}/4　已排期 ${counts('scheduled_verified')}　受阻 ${counts('blocked')}</span></div>
        ${Object.entries(networks).map(([key,name])=>{
          const ch=row.channels[key];
          const info=notes[ch.reason]||({asset_ready:'等待平台操作',scheduled_verified:'已核实定时任务',published_verified:'已核实公开链接',draft_saved_verified:'草稿已回读'})[ch.status]||'尚无可核验结果';
@@ -65,7 +69,7 @@ const flow = (() => {
     loading=true;
     try{
       const incoming=await XS.request('yixiu');
-      if(force||!report||incoming.synced!==report.synced||incoming.today!==report.today){
+      if(force||!report||incoming.accountCheck?.at!==report.accountCheck?.at||incoming.synced!==report.synced||incoming.today!==report.today){
         if(report){XS.session.lib=await XS.request('catalog');fill()}
         report=incoming;draw();
       }

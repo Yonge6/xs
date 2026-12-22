@@ -730,6 +730,9 @@ function reviewPage() {
   return (
     '<div class="row"><div>' +
     head("发布复盘", "先审核稿件，再手动登记发布与效果。") +
+    ((window.previewMode ? S.active===0 : B.name==="一休冥想 · 实测")
+      ? '<p><a href="https://xs.wonderelian.com/admin.html#daily">'+icon("calendar-clock")+' 一休每日出图与四平台发布状态 ↗</a></p>'
+      : "") +
     "</div>" +
     btn("新建企划", "startStudio()", "plus", "primary") +
     "</div>" +
