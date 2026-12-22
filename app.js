@@ -1,0 +1,1193 @@
+const $ = (q) => document.querySelector(q),
+  dlg = $("dialog"),
+  esc = (s) =>
+    String(s ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+const icon = (i) => '<i data-lucide="' + i + '"></i>',
+  btn = (s, f, i = "", c = "") =>
+    '<button type="button" class="' +
+    c +
+    '" onclick="' +
+    f +
+    '">' +
+    (i ? icon(i) : "") +
+    s +
+    "</button>",
+  badge = (i, n = 0) =>
+    '<span class="badge c' + (n % 4) + '">' + icon(i) + "</span>",
+  tag = (s, c = "") => '<span class="tag ' + c + '">' + esc(s) + "</span>",
+  opt = (a, v) =>
+    a
+      .map(
+        (x) =>
+          "<option " + (x === v ? "selected" : "") + ">" + esc(x) + "</option>",
+      )
+      .join(""),
+  field = (n, t, v = "", k = "text", req = false) =>
+    "<label>" +
+    t +
+    (Array.isArray(k)
+      ? '<select name="' + n + '">' + opt(k, v) + "</select>"
+      : k === "area"
+        ? '<textarea name="' +
+          n +
+          '" ' +
+          (req ? "required" : "") +
+          ">" +
+          esc(v) +
+          "</textarea>"
+        : '<input name="' +
+          n +
+          '" type="' +
+          k +
+          '" value="' +
+          esc(v) +
+          '" ' +
+          (req ? "required" : "") +
+          ">") +
+    "</label>",
+  check = (n, t) =>
+    '<label><input type="checkbox" required name="' +
+    n +
+    '"> ' +
+    t +
+    "</label>";
+const nav = [
+    "工作台",
+    "图文创作",
+    "视频创作",
+    "内容管理",
+    "创始人 IP",
+    "品牌资料库",
+    "语料库",
+    "积分中心",
+    "体验套餐",
+    "预览说明",
+    "内容企划",
+    "发布复盘",
+    "成品库",
+  ],
+  icons = [
+    "layout-dashboard",
+    "square-pen",
+    "video",
+    "folder-open",
+    "user-round",
+    "library-big",
+    "messages-square",
+    "coins",
+    "calculator",
+    "settings-2",
+    "layers",
+    "chart-no-axes-combined",
+    "gallery-horizontal-end",
+  ];
+const types = [
+    "小红书笔记",
+    "公众号长文",
+    "朋友圈图文",
+    "商品详情图文",
+    "UGC 带货",
+    "数字人口播",
+    "商品卖点",
+    "品牌展示",
+  ],
+  symbols = [
+    "notebook-pen",
+    "newspaper",
+    "images",
+    "shopping-bag",
+    "shopping-cart",
+    "mic",
+    "package",
+    "clapperboard",
+  ],
+  details = [
+    "场景切入 · 图文种草",
+    "观点展开 · 长文叙事",
+    "日常分享 · 私域互动",
+    "细节展示 · 引导咨询",
+    "生活场景 · 演示转化",
+    "人物出镜 · 观点表达",
+    "细节特写 · 功能演示",
+    "品牌故事 · 视觉氛围",
+  ];
+const cats = [
+  {
+    人物档案: "姓名或称谓、行业角色、可公开履历、时间线",
+    人类图: "类型、策略、权威、人生角色、定义、轮回交叉",
+    表达底色: "本人认可的表达节奏、价值观、常用比喻、避免的语气",
+    创业故事: "时间、转折、真实细节、得到的启发、可核实出处",
+    观点与边界: "坚持与反对、争议话题、私生活禁区、可公开范围",
+  },
+  {
+    品牌定位: "名称、别名、使命、愿景、定位、口号、差异化",
+    历史与团队: "创立背景、里程碑、创始人关系、资质、权威出处",
+    目标客群: "核心用户、需求、场景、顾虑、购买决策链",
+    产品与服务: "SKU、规格、成分、用途、价格、库存、售后、有效期",
+    卖点与证据: "卖点、证据原文、报告编号、适用条件、允许说法",
+    视觉规范: "Logo 源文件、色值、字体许可、版式、包装、禁用规则",
+    影像与声音: "实拍、场景、人物、声音、音乐、肖像许可范围",
+    文案与调性: "品牌人格、关键词、惯用语、禁用词、正反例",
+    案例与口碑: "真实场景、结果、原始记录、脱敏和客户授权",
+    渠道与栏目: "平台、账号、受众、栏目、规格、频次、审核人",
+    活动与转化: "活动价、时效、链接、咨询路径、跟进人",
+    合规与授权: "商标、行业限制、版权、地域、可用渠道、撤回方式",
+    竞品与复盘: "差异、历史内容、曝光、咨询、成交、复盘结论",
+  },
+  {
+    创始人访谈: "问题、原话、说话人、时间码",
+    口述与直播: "录音、逐字稿、口头禅、停顿、可摘录片段",
+    历史作品: "原文、标题、平台、发布时间、作者、表现",
+    客户问答: "脱敏提问、顾虑、标准回答、证据",
+    销售对话: "场景、异议、回应、结果，请脱敏",
+    用户反馈: "授权评价原文、来源、可使用范围",
+    行业资料: "报告、发布方、日期、可引用段落",
+    风格样本: "喜欢和不喜欢的写法、原因、原创改写要求",
+    修改记录: "原稿、定稿、调整原因、适用范围",
+  },
+];
+let S,
+  B,
+  page = 0,
+  channels = [],
+  models = [],
+  cat = -1,
+  filter = "",
+  busy = false;
+const now = () =>
+    new Date()
+      .toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" })
+      .slice(0, 16),
+  month = () => now().slice(0, 7);
+function brand(name) {
+  return {
+    name,
+    items: [],
+    jobs: [],
+    plan: 0,
+    base: 300,
+    paid: 0,
+    month: month(),
+    logs: [[now(), "试用赠送", 300, 300]],
+    cost: null,
+  };
+}
+function demo() {
+  let b = brand("山隐茶事 · 示例");
+  [
+    [0, "人物档案", "林舟 · 主理人", "制茶家庭长大，关注日常饮茶习惯。"],
+    [0, "表达底色", "先讲现场，再讲观点", "用短句，少形容词，不说教。"],
+    [1, "品牌定位", "山隐茶事", "给城市上班族的日常茶，主张轻松泡、慢慢喝。"],
+    [1, "产品与服务", "春山白茶", "独立小袋装，每袋 3 克。"],
+    [
+      1,
+      "视觉规范",
+      "松绿与米白",
+      "米白背景、自然侧光、松绿色包装，保留茶叶纹理。",
+    ],
+    [2, "创始人访谈", "办公室的一杯茶", "泡茶这件事，不必等到有空。"],
+    [2, "客户问答", "办公桌上如何冲泡", "用一只透明杯，先放茶再注水。"],
+  ].forEach(([g, c, t, v]) =>
+    b.items.push({
+      g,
+      c,
+      t,
+      v,
+      status: "已确认",
+      source: "虚构示例",
+      scope: "仅内部",
+    }),
+  );
+  b.jobs = [
+    ["一只杯子，泡出春天的味道", 0, 1],
+    ["办公室拆袋冲泡演示", 4, 0],
+    ["为什么我们坚持做小袋茶", 1, 2],
+    ["从茶山到茶桌", 7, 0],
+  ].map(([title, k, s]) => ({
+    title,
+    k,
+    s,
+    time: now(),
+    text:
+      "示例草稿 · " +
+      title +
+      "\n\n泡茶这件事，不必等到有空。\n今天从一只透明杯和一袋春山白茶开始。",
+    refs: "示例资料",
+  }));
+  return b;
+}
+async function api(path,data){
+ if(path!=="state")throw Error("公开预览仅提供模板试写，暂不支持上传、排图或调用生成服务。")
+ if(data) return {rev:data.rev+1};
+ const lib=await (await fetch("collection.json")).json();
+ const starter=brand("一休冥想");
+ const rows=await (await fetch("examples.json")).json();
+ starter.items=rows.map((r,k)=>({...r,uid:"sample"+k,version:"v1",status:"已确认",time:now(),exp:"",scope:"示例"}));
+ starter.videoArchive=lib.videoArchive.filter(v=>!v.transcript);
+ starter.dailyArtwork=lib.dailyArtwork;
+ starter.jobs=lib.videoArchive.filter(v=>v.transcript).map(v=>({title:v.title,k:7,s:1,time:v.day,text:v.transcript,caption:v.caption,tags:v.tags,files:[v.file],model:"Gemini",refs:"一休冥想 · 创意短片"}));
+ return {state:{rev:1,active:0,brands:[starter]},models:[],channels:[]};
+}
+const sync = async () => {
+  S.rev = (await api("state", S)).rev;
+};
+async function init() {
+  const d = await api("state");
+  channels = d.channels;
+  models = d.models;
+  S = d.state || { rev: 0, active: 0, brands: [demo()] };
+  B = S.brands[S.active];
+  if (!d.state) await sync();
+  await renew();
+  go(+location.hash.slice(1).split("/")[0] || 0, location.hash.split("/")[1]);
+}
+const plans = ["基础版", "进阶版", "高级版"],
+  quota = [300, 1200, 3600];
+async function renew() {
+  if (B.month !== month()) {
+    B.month = month();
+    B.base = quota[B.plan];
+    B.logs.unshift([now(), "月度额度重置", B.base, B.base + B.paid]);
+    await sync();
+  }
+}
+function modal(title, html, fn, submit = "保存") {
+  dlg.className = "";
+  dlg.innerHTML =
+    '<div class="row"><h2>' +
+    title +
+    "</h2>" +
+    btn("", "dlg.close()", "x") +
+    "</div><form>" +
+    html +
+    (fn ? '<button class="primary">' + submit + "</button>" : "") +
+    "</form>";
+  dlg.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    if (!fn || busy) return;
+    let el = e.submitter || dlg.querySelector("form .primary");
+    busy = true;
+    el.disabled = true;
+    try {
+      await fn(Object.fromEntries(new FormData(e.target)));
+      dlg.close();
+      go(page);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      el.disabled = false;
+      busy = false;
+    }
+  };
+  lucide.createIcons();
+  dlg.showModal();
+  dlg.scrollTop = 0;
+}
+function go(p, pane = "daily") {
+  if (p===12 && S.active===0) {location.href="./#films"; return}
+  galleryPane = p === 12 && ["video","image"].includes(pane) ? pane : "daily";
+  filmFilter = "";
+  if (p !== 10) studioDraft = null;
+  if (p !== 11) reviewFilter = "";
+  page = nav[p] ? p : 0;
+  location.replace("#" + page + (galleryPane === "daily" ? "" : "/" + galleryPane));
+  cat = -1;
+  filter = "";
+  $("aside").classList.remove("show");
+  $("aside").innerHTML =
+    '<div class="logo">' +
+    icon("mountain-snow") +
+    "<div>溪山文化<small>XISHAN CULTURE</small></div></div>" +
+    [0, 10, 3, 12, 11, 1, 2, 4, 5, 6, 7, 8, 9]
+      .map(
+        (i) =>
+          (({
+            1: "<label>单篇创作</label>",
+            4: "<label>品牌资产</label>",
+            7: "<label>运营管理</label>",
+          })[i] || "") +
+          btn(nav[i], "go(" + i + ")", icons[i], page === i ? "on" : ""),
+      )
+      .join("") +
+    '<div class="grow"></div><div class="wallet"><div class="row">可用积分 ' +
+    icon("coins") +
+    '</div><div class="row"><strong>' +
+    (B.base + B.paid) +
+    "</strong>" +
+    btn("充值", "go(7)", "plus") +
+    "</div><small>" +
+    plans[B.plan] +
+    " · 本地体验</small></div>";
+  $("header").innerHTML =
+    '<div class="flex">' +
+    btn(
+      "",
+      "document.querySelector('aside').classList.toggle('show')",
+      "menu",
+      "mobile",
+    ) +
+    '<span class="desktop">' +
+    icon("panels-top-left") +
+    '</span><select aria-label="切换品牌" onchange="switchBrand(this.selectedIndex)">' +
+    opt(
+      S.brands.map((b) => b.name),
+      B.name,
+    ) +
+    "</select>" +
+    btn("", "addBrand()", "circle-plus").replace(
+      "<button ",
+      '<button aria-label="新建品牌" title="新建品牌" ',
+    ) +
+    '</div><div class="flex"><small class="desktop">预览版 · 刷新重置</small>' +
+    btn(String(B.base + B.paid), "go(7)", "coins") +
+    '<span class="avatar">溪</span></div>';
+  render();
+  window.scrollTo(0, 0);
+}
+async function switchBrand(i) {
+  studioDraft = null;
+  reviewFilter = "";
+  businessView = 0;
+  B = S.brands[(S.active = i)];
+  await sync();
+  await renew();
+  go(page);
+}
+function addBrand() {
+  modal(
+    "创建品牌",
+    field("name", "品牌名称", "", "text", true) +
+      "<p>独立保存资料与账本，赠送 300 体验积分。本地工作区仅供单人试用。</p>",
+    async (d) => {
+      if (!d.name.trim() || S.brands.some((b) => b.name === d.name.trim()))
+        throw Error("请填写未使用的名称");
+      B = brand(d.name.trim());
+      S.active = S.brands.push(B) - 1;
+      page = 0;
+      await sync();
+    },
+  );
+}
+const head = (t, s) => "<h1>" + t + '</h1><p class="muted">' + s + "</p>",
+  table = (h, rows) =>
+    '<div class="box table"><table><thead><tr>' +
+    h
+      .split("|")
+      .map((x) => "<th>" + x + "</th>")
+      .join("") +
+    "</tr></thead><tbody>" +
+    rows
+      .map(
+        (a) => "<tr>" + a.map((x) => "<td>" + x + "</td>").join("") + "</tr>",
+      )
+      .join("") +
+    "</tbody></table>" +
+    (!rows.length ? '<p class="notice">暂无记录</p>' : "") +
+    "</div>";
+const states = ["草稿", "待审核", "已通过", "需修改"];
+function jobs(home = false) {
+  return table(
+    "内容标题|内容类型|状态|更新时间|操作",
+    B.jobs
+      .map((j, i) => [
+        badge(symbols[j.k], j.k) +
+          btn(esc(j.title), "edit(" + i + ")", "", "jobLink"),
+        types[j.k],
+        jobTag(j),
+        esc(j.time),
+        nextAction(j, i),
+      ])
+      .filter((_, i) => home || filter === "" || B.jobs[i].s === +filter)
+      .slice(0, home ? 4 : undefined),
+  );
+}
+function cards(indices) {
+  return (
+    '<div class="grid">' +
+    indices
+      .map(
+        (k, i) =>
+          '<button class="card" onclick="create(' +
+          k +
+          ')"><div class="row">' +
+          badge(symbols[k], i) +
+          "<small>" +
+          icon("arrow-up-right") +
+          "</small></div><b>" +
+          types[k] +
+          "</b><small>" +
+          details[k] +
+          "</small></button>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function landscape() {
+  const canvas = $("canvas");
+  if (!canvas) return;
+  const c = canvas.getContext("2d");
+  canvas.width = 2400;
+  canvas.height = 520;
+  c.scale(2, 2);
+  let seed = 87;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  c.fillStyle = "#de9972";
+  c.beginPath();
+  c.arc(910, 75, 31, 0, 7);
+  c.fill();
+  for (let n = 0; n < 6; n++) {
+    let y = 0,
+      pts = [],
+      j = 0;
+    for (let x = 0; x <= 1200; x++) {
+      j = j * 0.95 + (rnd() - 0.5) * 3;
+      y =
+        115 +
+        24 * n +
+        Math.sin(x * 0.014 + n * 2) * 24 +
+        Math.sin(x * 0.035 + n) * 8 +
+        Math.sin(x * 0.092) * 2 +
+        j +
+        Math.max(0, 715 - x) * 0.35 -
+        Math.max(0, x - 940) * 0.28;
+      pts.push(y);
+    }
+    let grad = c.createLinearGradient(0, 65 + n * 25, 0, 210 + n * 22);
+    grad.addColorStop(
+      0,
+      ["#b9cabb", "#9fb8ab", "#799e90", "#568477", "#345f56", "#19483f"][n],
+    );
+    grad.addColorStop(1, n < 4 ? "#e3ecdf" : "#6c9586");
+    c.fillStyle = grad;
+    c.beginPath();
+    pts.forEach((v, x) => c.lineTo(x, v));
+    c.lineTo(1200, 330);
+    c.lineTo(0, 330);
+    c.fill();
+    if (n > 2)
+      pts.forEach((v, x) => {
+        if (rnd() > 0.54) {
+          let h = rnd() * n * 3;
+          c.beginPath();
+          c.moveTo(x - 2, v + 3);
+          c.lineTo(x, v - h);
+          c.lineTo(x + 2, v + 3);
+          c.fill();
+        }
+      });
+  }
+  c.strokeStyle = "#405f56";
+  for (let i = 0; i < 7; i++) {
+    let x = 675 + rnd() * 130,
+      y = 40 + rnd() * 45;
+    c.beginPath();
+    c.moveTo(x - 6, y - 2);
+    c.quadraticCurveTo(x - 1, y - 2, x, y + 2);
+    c.quadraticCurveTo(x + 2, y - 3, x + 7, y - 4);
+    c.stroke();
+  }
+  for (let i = 0; i < 56000; i++) {
+    c.fillStyle = rnd() > 0.5 ? "#ffffff13" : "#203d3010";
+    c.fillRect(rnd() * 1200, rnd() * 260, 1, 1);
+  }
+}
+function render() {
+  releasePreviews();
+  $("section").innerHTML =
+    page === 12
+      ? gallery()
+      : page === 10
+        ? studio()
+        : page === 11
+          ? reviewPage()
+          : page === 0
+            ? home()
+            : page < 3
+              ? head(
+                  nav[page],
+                  page === 1
+                    ? "选择发布形式，生成文案与配图规划。"
+                    : "选择视频类型，准备素材，生成脚本和分镜。",
+                ) +
+                cards(page === 1 ? [0, 1, 2, 3] : [4, 5, 6, 7]) +
+                mediaInfo()
+              : page === 3
+                ? head(nav[page], "编辑、审核和导出文稿与分镜") +
+                  '<div class="tabs">' +
+                  ["全部", ...states]
+                    .map((x, i) =>
+                      btn(
+                        x,
+                        "filter=" + (i ? i - 1 : "''") + ";render()",
+                        "",
+                        String(filter) === (i ? String(i - 1) : "") ? "on" : "",
+                      ),
+                    )
+                    .join("") +
+                  "</div>" +
+                  jobs()
+                : page <= 6
+                  ? library(page - 4)
+                  : page === 7
+                    ? wallet()
+                    : page === 8
+                      ? cost()
+                      : settings();
+  if (page === 8 && $("[name=tier]")) calcInit();
+  if (page === 10 && studioDraft) bindStudio();
+  if (page === 12) loadPreviews();
+  landscape();
+  lucide.createIcons();
+}
+const usable = (r) =>
+    r.status === "已确认" && (!r.exp || r.exp >= now().slice(0, 10)),
+  expired = (r) => r.exp && r.exp < now().slice(0, 10);
+function library(g) {
+  const keys = Object.keys(cats[g]),
+    a = B.items.filter((r) => r.g === g),
+    done = keys.filter((c) => a.some((r) => r.c === c && usable(r))).length;
+  return (
+    head(
+      nav[g + 4],
+      [
+        "人类图仅供本人确认表达偏好，不能作为经历、能力或健康的证据。",
+        "按类别建立品牌档案。每类可录入多条记录，产品、活动与授权分别管理。",
+        "保存原话、文稿与正反例。附件仅归档，供生成使用的部分请填入正文。",
+      ][g],
+    ) +
+    '<div class="row"><div class="flex">' +
+    tag("已确认 " + done + " / " + keys.length + " 类") +
+    tag(a.length + " 条记录", "gray") +
+    '</div><div class="flex">' +
+    (!g ? btn("人类图排图", "chartForm()", "orbit", "outline") : "") +
+    btn("录入资料", "record(" + g + ")", "plus", "primary") +
+    '</div></div><div class="flex tabs">' +
+    ["全部", ...keys]
+      .map((c, i) =>
+        btn(
+          c + (i ? " · " + a.filter((r) => r.c === c).length : ""),
+          "cat=" + (i - 1) + ";render()",
+          "",
+          cat === i - 1 ? "on" : "outline",
+        ),
+      )
+      .join("") +
+    "</div>" +
+    (cat >= 0 ? '<p class="notice">' + cats[g][keys[cat]] + "</p>" : "") +
+    '<input placeholder="检索标题、内容、来源" oninput="searchItems(this.value)"><br><div class="grid two">' +
+    B.items
+      .map((r, i) =>
+        r.g !== g || (cat >= 0 && keys[cat] !== r.c)
+          ? ""
+          : '<article class="box"><div class="row">' +
+            tag(r.c, "gray") +
+            tag(expired(r) ? "已过期" : r.status, usable(r) ? "" : "warn") +
+            "</div><h2>" +
+            esc(r.t) +
+            '</h2><p class="pre">' +
+            esc(r.v.slice(0, 170)) +
+            "</p><small>" +
+            esc(r.source) +
+            " · " +
+            esc(r.scope) +
+            '</small><div class="row">' +
+            (r.id
+              ? '<a href="./asset/' +
+                r.id +
+                '" download="' +
+                esc(r.file) +
+                '">' +
+                esc(r.file) +
+                "</a>"
+              : "<span></span>") +
+            btn("编辑", "record(" + g + "," + i + ")", "pencil") +
+            "</div></article>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function searchItems(s) {
+  document
+    .querySelectorAll("article")
+    .forEach(
+      (x) =>
+        (x.hidden = !x.textContent.toLowerCase().includes(s.toLowerCase())),
+    );
+}
+function record(g, i = -1, pre = {}) {
+  const r = B.items[i] || pre,
+    keys = Object.keys(cats[g]);
+  modal(
+    "录入 · " + nav[g + 4],
+    field("c", "分类", r.c || keys[cat], keys) +
+      '<p id="hint" class="notice"></p>' +
+      field("t", "标题 / SKU / 人物", r.t, "text", true) +
+      field("v", "资料正文或转写摘录", r.v, "area", true) +
+      field("source", "来源、版本与授权凭据", r.source, "text", true) +
+      '<div class="grid two">' +
+      field("status", "确认状态", r.status, ["待核实", "已确认", "已撤回"]) +
+      field("scope", "允许使用范围", r.scope, [
+        "仅内部",
+        "已授权国内模型",
+        "已授权指定境内外模型",
+      ]) +
+      "</div>" +
+      field("exp", "到期日（可选）", r.exp, "date") +
+      field("asset", "附件 ≤ 64 MB · 留空保留原附件", "", "file") +
+      (i >= 0 ? btn("删除记录", "removeRecord(" + i + ")", "trash-2") : ""),
+    async (d) => {
+      let { asset, ...data } = d;
+      if (asset.size) {
+        data.id = (await api("asset", asset)).id;
+        data.file = asset.name;
+      }
+      let row = {
+        ...r,
+        ...data,
+        g,
+        time: now(),
+        uid: r.uid || crypto.randomUUID(),
+        version: crypto.randomUUID(),
+      };
+      if (i < 0) B.items.unshift(row);
+      else B.items[i] = row;
+      await sync();
+    },
+  );
+  let sel = dlg.querySelector("select");
+  sel.onchange = () => ($("#hint").textContent = cats[g][sel.value]);
+  sel.onchange();
+}
+async function removeRecord(i) {
+  if (confirm("移除资料记录？已生成的稿件与本地附件仍保留。")) {
+    B.items.splice(i, 1);
+    await sync();
+    dlg.close();
+    go(page);
+  }
+}
+function chartForm(){alert("人类图录入仅在本机工作台开放。")}
+const routes = [
+  "图文编辑",
+  "深度写作",
+  "短文编辑",
+  "产品编辑",
+  "Higgsfield · UGC 场景优先评测",
+  "授权数字人服务 · 对口型",
+  "Seedance · 图生视频",
+  "Gemini / Veo · 氛围镜头",
+];
+const shots = [
+  ["封面标题", "场景痛点", "三个细节", "评论互动"],
+  ["开篇故事", "核心观点", "事实与案例", "结尾行动"],
+  ["当下细节", "真实感受", "轻量邀请"],
+  ["首屏主张", "规格与证据", "使用方法", "下单与售后"],
+  ["前 3 秒 · 日常困扰", "手持展示包装", "演示使用过程", "细节与购买提示"],
+  ["正面开场", "核心观点", "插入产品画面", "口播收尾"],
+  ["成品特写", "功能展示", "证据近景", "规格与购买"],
+  ["环境远景", "人物和工艺", "品牌理念", "标志与落款"],
+];
+const rates = [8, 15, 5, 10, 20, 15, 12, 22],
+  perSec = [0, 0, 0, 0, 40, 30, 25, 45];
+function mediaInfo() {
+  return (
+    "<h2>制作规格</h2>" +
+    table(
+      "类型|制作步骤|参考积分",
+      types
+        .map((t, k) => [
+          t,
+          shots[k].join(" → "),
+          rates[k] +
+            " 分 / " +
+            (k > 3 ? "脚本，成片另估 " + perSec[k] + " 分/秒" : "稿"),
+        ])
+        .slice(page === 1 ? 0 : 4, page === 1 ? 4 : 8),
+    ) +
+    '<p class="notice">' +
+    (page === 2
+      ? "审核通过后可按配置生成单镜头。整片合成待接入，按生成秒数单独预算，未发起渲染不扣成片积分。"
+      : "当前输出正文和配图说明，审核通过后可按配置生成配图。") +
+    "</p>" +
+    btn("查看模型与配置", "go(9)", "settings-2", "outline")
+  );
+}
+function create(k) {
+  const vid = k > 3;
+  let eligible = B.items
+    .map((r, i) =>
+      usable(r) && r.c !== "人类图"
+        ? '<label><input type="checkbox" name="r' +
+          i +
+          '"> ' +
+          esc(r.c + " · " + r.t + " / " + r.scope) +
+          "</label>"
+        : "",
+    )
+    .join("");
+  modal(
+    types[k] + " · 新建",
+    '<p class="notice">' +
+      routes[k] +
+      "　｜　" +
+      shots[k].join(" → ") +
+      "</p>" +
+      field("title", "选题或商品名称", "", "text", true) +
+      field(
+        "brief",
+        [
+          "受众、场景与想分享的细节",
+          "核心观点、论据与受众",
+          "当下场景与表达目的",
+          "规格、卖点与凭据",
+          "目标人群、开场困扰、实物演示、购买入口",
+          "出镜形象、口吻、语速、授权编号",
+          "商品外观、核心卖点、实拍证明",
+          "品牌故事、环境、人物、片尾标志",
+        ][k],
+        "",
+        "area",
+        true,
+      ) +
+      field("cta", "行动引导", "了解更多，请私信咨询") +
+      (vid
+        ? '<div class="grid two">' +
+          field("duration", "目标时长（秒）", "15", ["15", "30", "60"]) +
+          field("ratio", "画幅", "9:16", ["9:16", "16:9", "1:1"]) +
+          '</div><p id="estimate"></p>'
+        : "") +
+      (k === 4
+        ? field("mode", "内容来源", "", [
+            "AI 情景演绎，非真实评价",
+            "真实用户授权素材",
+          ]) + check("ugc", "已核对素材使用权，不虚构真人体验、评价和效果")
+        : k === 5
+          ? check("face", "已取得肖像与声音的相应用途授权")
+          : "") +
+      '<details open><summary>勾选引用资料 · 只显示已确认且未过期的条目</summary><div style="max-height:145px;overflow:auto">' +
+      (eligible || "暂无可选资料") +
+      "</div></details><br>" +
+      field("model", "文案与脚本引擎", "", ["本地模板（免费）", ...models]) +
+      "<small>API 草稿 " +
+      rates[k] +
+      " 积分。只发送选题、要求和选中条目的正文，请先去除个人信息。人类图仅通过已确认的表达底色参与。</small>",
+    async (d) => {
+      await renew();
+      const remote = d.model !== "本地模板（免费）",
+        price = remote ? rates[k] : 0;
+      if (price > B.base + B.paid) throw Error("积分不足");
+      const records = B.items.filter((r, i) => d["r" + i]);
+      if (
+        records.some(
+          (r) =>
+            !usable(r) ||
+            (remote &&
+              (r.scope === "仅内部" ||
+                (d.model !== "qwen" && r.scope !== "已授权指定境内外模型"))),
+        )
+      )
+        throw Error("选中资料未授权给此模型或已过期");
+      const refs = records
+          .map((r, i) => "[" + (i + 1) + "] " + r.c + " / " + r.t)
+          .join("\n"),
+        info = records
+          .map((r, i) => "[" + (i + 1) + "] " + r.c + "：" + r.v)
+          .join("\n");
+      const spec = [
+        types[k],
+        d.mode,
+        d.duration ? d.duration + "秒 " + d.ratio : "",
+        d.title,
+        d.brief,
+        d.cta,
+        shots[k].join(" → "),
+      ]
+        .filter(Boolean)
+        .join("\n");
+      let text =
+          types[k] +
+          " ｜ " +
+          d.title +
+          "\n" +
+          (d.mode || "") +
+          "\n" +
+          (vid ? d.duration + "秒 · " + d.ratio + "\n" : "") +
+          shots[k]
+            .map((s, i) => {
+              let start = (x) =>
+                k === 4 && x > 0
+                  ? Math.round(3 + ((d.duration - 3) * (x - 1)) / 3)
+                  : Math.round((d.duration * x) / 4);
+              return (
+                "\n" +
+                (vid ? start(i) + "–" + start(i + 1) + "s  " : "") +
+                s +
+                "\n" +
+                (i === shots[k].length - 1
+                  ? d.cta
+                  : i === 0
+                    ? d.title + " · " + d.brief
+                    : records[i - 1]
+                      ? records[i - 1].v.slice(0, 200) + " [" + i + "]"
+                      : "待补充经核实的素材") +
+                "\n" +
+                (vid ? "画面 / 字幕：" : "配图：") +
+                s
+              );
+            })
+            .join("\n"),
+        model = "本地模板";
+      if (remote) {
+        if (
+          !confirm(
+            "确认向 " +
+              d.model +
+              " 发送选题、要求及 " +
+              records.length +
+              " 条资料正文并扣除 " +
+              price +
+              " 积分？",
+          )
+        )
+          throw Error("已取消");
+        const out = await api("write", {
+          prompt: spec + "\n资料：\n" + info,
+          model: d.model,
+        });
+        text = out.result;
+        model = out.model;
+        let used = Math.min(B.base, price);
+        B.base -= used;
+        B.paid -= price - used;
+        B.logs.unshift([
+          now(),
+          types[k] + " · 基础 " + used + " / 购买 " + (price - used),
+          -price,
+          B.base + B.paid,
+        ]);
+      }
+      B.jobs.unshift({
+        title: d.title,
+        k,
+        s: 0,
+        time: now(),
+        text,
+        refs,
+        sources: stamp(records),
+        model,
+        spec,
+      });
+      await sync();
+      page = 3;
+      setTimeout(() => edit(0), 0);
+    },
+    vid ? "生成脚本与分镜" : "生成图文草稿",
+  );
+  if (vid) {
+    const s = dlg.querySelector("[name=duration]");
+    s.onchange = () =>
+      ($("#estimate").textContent =
+        "成片预算 " + s.value * perSec[k] + " 积分 / 一次生成 · 不含重试");
+    s.onchange();
+  }
+}
+function edit(i) {
+  const j = B.jobs[i];
+  modal(
+    types[j.k] + " · " + states[j.s],
+    "<small>" +
+      esc(j.model || "本地示例") +
+      '</small><details><summary>创作要求与引用</summary><p class="pre">' +
+      esc((j.spec || "") + "\n" + j.refs) +
+      "</p></details>" +
+      reviewChecks(j) +
+      mediaPanel(i) +
+      filesPanel(j) +
+      field("title", "标题", j.title, "text", true) +
+      field("text", "内容", j.text, "area", true) +
+      field("note", "审核意见", j.note) +
+      field(
+        "status",
+        "保存为",
+        states[j.s],
+        j.s === 1
+          ? states
+          : j.s === 2
+            ? [states[2], states[0], states[1]]
+            : [states[0], states[1]],
+      ) +
+      btn("导出当前稿", "downloadDraft(" + i + ")", "download") +
+      btn("删除", "deleteJob(" + i + ")", "trash"),
+    async (d) => {
+      if (j.result) throw Error("已登记发布，请先撤销发布记录或复制企划。");
+      if (d.status === "已通过" && (j.title !== d.title || j.text !== d.text))
+        throw Error("正文或标题已修改，请先保存为待审核，再复核新版本。");
+      if (d.status === "已通过" && outdated(j))
+        throw Error("引用已变更、过期或撤回，请使用最新资料重建草稿。");
+      if (d.status === "已通过" && j.campaign && j.s === 1 && !d.checked)
+        throw Error("请先逐项核对发布条件。");
+      if (
+        d.status === "已通过" &&
+        !confirm("已核对事实、价格、授权、AI 标识及平台要求，确认通过？")
+      )
+        throw Error("尚未通过");
+      const uploads = [...dlg.querySelector("[name=deliverables]").files];
+      const saved = [];
+      for (const f of uploads) {
+        if (!assetTypes.includes(f.type) || f.size > 64 * 1024 * 1024)
+          throw Error("仅支持单个不超过 64 MB 的 PNG、JPEG、WebP 和 MP4");
+        const result = await api("asset", f);
+        saved.push({
+          id: result.id,
+          type: f.type,
+          name: f.name,
+          bytes: f.size,
+          time: now(),
+        });
+      }
+      if (saved.length) {
+        j.files = [...(j.files || []), ...saved];
+        if (d.status === "已通过") d.status = "待审核";
+      }
+      if (j.text !== d.text || j.title !== d.title) {
+        (j.revisions ??= []).push({
+          title: j.title,
+          text: j.text,
+          time: j.time,
+        });
+      }
+      Object.assign(j, {
+        title: d.title,
+        text: d.text,
+        note: d.note,
+        s: states.indexOf(d.status),
+        time: now(),
+      });
+      await sync();
+    },
+  );
+  dlg.querySelector("textarea").style.height = "250px";
+  if (j.result) {
+    dlg
+      .querySelectorAll("input,textarea,select")
+      .forEach((e) => (e.disabled = true));
+    dlg.querySelector("form .primary").hidden = true;
+    dlg.querySelector("form .primary").style.display = "none";
+  }
+
+  if (!j.result && (j.s === 2 || j.s === 1))
+    for (const el of dlg.querySelectorAll("[name=title],[name=text]"))
+      el.oninput = () => (dlg.querySelector("[name=status]").value = "待审核");
+}
+async function deleteJob(i) {
+  if (B.jobs[i].result || B.jobs[i].renders?.some((r) => r.status === "生成中"))
+    return alert("请先撤销发布记录或结清生成任务。");
+  if (confirm("删除这份内容？")) {
+    B.jobs.splice(i, 1);
+    await sync();
+    dlg.close();
+    go(page);
+  }
+}
+function downloadDraft(i) {
+  if (outdated(B.jobs[i])) return alert("资料已变更，请复核来源后重建稿件。");
+  const f = dlg.querySelector("form").elements,
+    a = document.createElement("a");
+  a.download = f.title.value + ".txt";
+  a.href = URL.createObjectURL(
+    new Blob([
+      "AI 辅助创作 · 导出稿，发布前请复核\n" +
+        f.title.value +
+        "\n" +
+        f.text.value,
+    ]),
+  );
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function wallet() {
+  return (
+    head("积分中心", "本地体验账本 · 模拟购买不会产生真实支付") +
+    '<div class="grid three">' +
+    ["可用积分", "本月剩余基础额度", "购买积分余额"]
+      .map(
+        (t, i) =>
+          '<div class="box">' +
+          t +
+          '<div class="big">' +
+          [B.base + B.paid, B.base, B.paid][i] +
+          "</div><small>" +
+          [
+            plans[B.plan] + " · " + esc(B.name),
+            "每月初重置为 " + quota[B.plan] + " 分",
+            "优先使用基础额度，购买积分结转",
+          ][i] +
+          "</small></div>",
+      )
+      .join("") +
+    "</div>" +
+    spendingExamples() +
+    '<h2>购买积分</h2><div class="grid three">' +
+    [100, 500, 1000]
+      .map(
+        (n) =>
+          '<div class="box"><h3>' +
+          n +
+          " 积分</h3>" +
+          btn("模拟购买 ¥" + n / 10, "buy(" + n + ")", "plus", "outline") +
+          "</div>",
+      )
+      .join("") +
+    '</div><p class="notice">模板免费。API 草稿成功后扣分。异步任务受理后预留额度，失败返还有效积分。整片仅估算。正式支付需接入商户和服务端账本。</p>' +
+    btn("切换体验套餐", "businessView=1;go(8)", "arrow-right") +
+    "<h2>积分流水</h2>" +
+    table(
+      "时间|项目|变动或重置值|变动后余额",
+      B.logs.map((a) => a.map(esc)),
+    )
+  );
+}
+async function buy(n) {
+  if (confirm("模拟购买 " + n + " 积分，实际支付 0 元？")) {
+    B.paid += n;
+    B.logs.unshift([now(), "模拟购买", n, B.base + B.paid]);
+    await sync();
+    go(7);
+  }
+}
+async function choose(i) {
+  if (reserved()) return alert("存在预留积分，请等待任务结束后再切换。");
+  if (confirm("本地切换将重置本月赠送额度，保留购买积分。确认体验？")) {
+    B.plan = i;
+    B.base = quota[i];
+    B.logs.unshift([now(), plans[i] + " 额度重置", B.base, B.base + B.paid]);
+    await sync();
+    go(7);
+  }
+}
+function settings(){return head("预览说明","浏览素材、试写文案，并体验内容审核流程。")+'<p class="notice">本页为演示版，改动仅保留至本次刷新。请勿输入个人资料、账号或商业机密。图表计算、付费接口与真实发布均未开启。</p>'}
+function mediaPanel(i) {
+  const j = B.jobs[i],
+    vid = j.k >= 4;
+  const tools = (vid ? ["Higgsfield", "Seedance", "Veo"] : ["Seedream"]).filter(
+    (x) => channels.includes(x),
+  );
+  const rows = (j.renders || []).map((r, n) => [
+    esc(r.provider),
+    esc(r.status),
+    r.status === "生成中"
+      ? btn("查询", "poll(" + i + "," + n + ")", "refresh-cw")
+      : r.link?.startsWith("https://")
+        ? '<a rel="noreferrer" target="_blank" href="' +
+          esc(r.link) +
+          '">查看结果</a>'
+        : "—",
+  ]);
+  return (
+    "<details><summary>生成" +
+    (vid ? "视频镜头" : "配图") +
+    " · " +
+    rows.length +
+    ' 条任务</summary><div class="notice">' +
+    (tools.length
+      ? "请先保存草稿，按单次任务结算。"
+      : "当前无可用渠道，需配置服务端密钥。") +
+    (vid
+      ? " 单镜头测试，不合成整片。Higgsfield 调用 Seedance 文生视频，未接专用数字人或 UGC 模板。Veo 结果可能需要凭证下载。"
+      : " 生成一张 2K 图片。") +
+    "</div>" +
+    (tools.length
+      ? btn("新建生成任务", "renderDialog(" + i + ")", "play", "outline")
+      : "") +
+    table("渠道|状态|结果", rows) +
+    "</details><br>"
+  );
+}
+function renderDialog(i) {
+  const j = B.jobs[i],
+    vid = j.k >= 4;
+  if (outdated(j)) return alert("引用有变更，请重新核查");
+  if (j.s !== 2) return alert("请先保存、提交审核并通过脚本，再生成素材");
+  const tools = (vid ? ["Higgsfield", "Seedance", "Veo"] : ["Seedream"]).filter(
+    (x) => channels.includes(x),
+  );
+  modal(
+    "生成单个素材",
+    field("provider", "渠道", "", tools) +
+      (vid ? field("ratio", "画幅", "", ["9:16", "16:9"]) : "") +
+      field(
+        "prompt",
+        "仅发送下列提示，勿含个人资料及未授权内容",
+        "",
+        "area",
+        true,
+      ) +
+      '<p class="notice" id="bill"></p>' +
+      check(
+        "consent",
+        "已核实此渠道的地区、数据与素材权限，知悉将真实调用付费接口",
+      ),
+    async (d) => {
+      let price = quote();
+      await renew();
+      if (price > B.base + B.paid) throw Error("体验积分不足");
+      const result = await api("media", d);
+      const r = { ...result, provider: d.provider, price };
+      (j.renders ??= []).unshift(r);
+      if (r.status === "生成中") reserve(r);
+      else settle(r);
+      await sync();
+      setTimeout(() => edit(i), 0);
+    },
+    "确认付费调用",
+  );
+  let s = dlg.querySelector("select");
+  function quote() {
+    return vid ? perSec[j.k] * (s.value === "Veo" ? 8 : 5) : 12;
+  }
+  s.onchange = () =>
+    ($("#bill").textContent =
+      (vid ? (s.value === "Veo" ? 8 : 5) + " 秒镜头" : "一张图") +
+      " · 成功后扣 " +
+      quote() +
+      " 体验积分，异步任务先预留。供应商另按实际账单收费。");
+  s.onchange();
+}
+async function poll(i, n) {
+  if (busy) return;
+  busy = true;
+  try {
+    let r = B.jobs[i].renders[n];
+    await renew();
+    if (!r.hold && B.base + B.paid < r.price)
+      throw Error("体验积分不足，请先补足再查询");
+    Object.assign(r, await api("media", { provider: r.provider, id: r.task }));
+    settle(r);
+    await sync();
+    edit(i);
+    dlg.querySelectorAll("details")[1].open = true;
+    go(page);
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    busy = false;
+  }
+}
+
+document.addEventListener("click", (e) => {
+  if (!$("aside").contains(e.target) && !e.target.closest(".mobile"))
+    $("aside").classList.remove("show");
+});
+window.addEventListener("hashchange", () => {
+  const [raw,pane="daily"] = location.hash.slice(1).split("/");
+  const p = Number(raw);
+  if (nav[p] && (p !== page || (p === 12 && galleryPane !== pane))) go(p,pane);
+});
