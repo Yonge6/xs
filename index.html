@@ -1,29 +1,35 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#f8f8f3">
-<title>一休冥想 · 溪山文化成品库</title>
-<link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="collection.css">
-</head>
-<body>
-<header><div class="shell mast">
- <a class="identity" href="#films"><img src="mark.svg" width="40" height="40" alt=""><span>溪山文化<small>XISHAN STUDIO</small></span></a>
- <nav aria-label="作品类别">
- <a href="#films" id="films">视频作品</a><a href="#art" id="art">每日一图</a><a href="#saved" id="saved">我的收藏</a>
- </nav>
- <div class="tools"><button id="find" aria-label="搜索作品" title="搜索作品"><i data-lucide="search"></i></button><a class="desk" href="studio.html#0">进入工作台<i data-lucide="arrow-up-right"></i></a></div>
-</div></header>
-<main class="shell">
- <div id="feature"></div>
- <div class="bar"><h2 id="heading"></h2><div class="filters" id="filters"></div><button id="order"><i data-lucide="arrow-down-wide-narrow"></i>推荐顺序</button></div>
- <div id="searchbox" hidden><i data-lucide="search"></i><input id="query" placeholder="搜索片名、日期、配文…" autocomplete="off" aria-label="搜索作品"><button aria-label="关闭搜索" id="clear"><i data-lucide="x"></i></button></div>
- <div id="results" aria-live="polite"></div>
- <div id="grid"></div>
- <footer><span>一休冥想　 /　YIXIU MEDITATION</span><span>含 AI 辅助创作</span><button onclick="window.scrollTo({top:0,behavior:'smooth'})">回到顶部<i data-lucide="arrow-up"></i></button></footer>
-</main>
-<dialog id="viewer" aria-label="作品预览"></dialog>
-<div id="notice" aria-live="polite"></div>
-<script src="lucide.min.js"></script><script src="collection.js"></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow">
+    <link rel="icon" href="mark.svg">
+    <script>
+      if (['#art','#saved','#films'].includes(location.hash) || new URLSearchParams(location.search).has("film"))
+        location.replace("./gallery.html"+location.search+location.hash);
+    </script>
+    <title>溪山文化 · 内容工作台</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./studio.css" />
+  <link rel="stylesheet" href="./portal.css"></head>
+  <body>
+    <aside></aside>
+    <main>
+      <header></header>
+      <section></section>
+    </main>
+    <dialog></dialog>
+    <div id="toast" role="status"></div>
+    <script src="./lucide.min.js"></script>
+    <script src="./portal.js"></script><script src="./app.js"></script>
+    <script src="./studio.js"></script>
+    <script src="./experience.js"></script>
+    <script>
+      init().catch(e => {
+        document.querySelector("section").innerHTML = '<div class="box"><h1>工作区暂时无法加载</h1><p></p><a href="gallery.html#films">浏览成品库</a>　<button onclick="location.reload()">重新加载</button></div>';
+        document.querySelector("section p").textContent=e.message;
+      });
+    </script>
+  </body>
+</html>

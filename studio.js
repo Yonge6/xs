@@ -641,7 +641,7 @@ function logResult(i) {
   });
 }
 async function undoLog(i) {
-  if (!confirm("仅移除本地发布记录和效果数据，不改变平台上的作品。继续？"))
+  if (!confirm("仅移除工作区发布记录和效果数据，不改变平台上的作品。继续？"))
     return;
   delete B.jobs[i].result;
   await sync();
@@ -770,7 +770,7 @@ function reviewPage() {
         const i = B.jobs.indexOf(j);
         return [
           btn(esc(j.title), "edit(" + i + ")", "", "jobLink"),
-          types[j.k],
+          (j.creative?'创意短片':types[j.k]),
           jobTag(j),
           esc(j.result?.period || "—"),
           nextAction(j, i),
@@ -809,7 +809,7 @@ function exportReview() {
       const r = j.result || {};
       return [
         j.title,
-        types[j.k],
+        (j.creative?'创意短片':types[j.k]),
         j.variant,
         states[j.s],
         r.platform || j.platform,
@@ -863,8 +863,8 @@ function releasePreviews() {
 }
 function assetLink(file) {
   return (
-    '<a href="./asset/' +
-    esc(file.id) +
+    '<a href="' +
+    XS.asset(file.id) +
     '" download="' +
     esc(file.name) +
     '">' +
@@ -875,10 +875,11 @@ function assetLink(file) {
   );
 }
 function filesPanel(j) {
+  if(!XS.session.admin) return (j.files||[]).map(f=>"<p>"+assetLink(f)+"</p>").join("")+'<p class="muted">访客可保存文字草稿。附件需登录管理账号上传。</p>';
   return (
-    '<details class="assetPanel"><summary>上传或下载成品 · ' +
+    '<details class="assetPanel"><summary>私有附件 · ' +
     (j.files?.length || 0) +
-    ' 个</summary><p>可多选，单个文件 ≤ 64 MB。保存后在成品库预览。</p><input type="file" name="deliverables" accept="image/png,image/jpeg,image/webp,video/mp4" multiple>' +
+    ' 个</summary><p>可多选，单个文件 ≤ 64 MB。仅管理员可下载，不会自动公开。</p><input type="file" name="deliverables" accept="image/png,image/jpeg,image/webp,video/mp4" multiple>' +
     (j.files || []).map((f) => "<p>" + assetLink(f) + "</p>").join("") +
     "</details>" +
     (j.revisions?.length
@@ -1153,7 +1154,7 @@ function loadPreviews() {
           return;
         }
         try {
-          const res = await fetch("./asset/" + el.dataset.id);
+          const res = await fetch(XS.asset(el.dataset.id));
           if (!res.ok) throw Error();
           const bytes = await res.arrayBuffer();
           if (!el.isConnected) return;

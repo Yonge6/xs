@@ -3,10 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex,nofollow"><title>溪山文化 · 内容工作台</title>
+    <meta name="robots" content="noindex,nofollow">
+    <link rel="icon" href="mark.svg">
+    <script>
+      if (['#art','#saved','#films'].includes(location.hash) || new URLSearchParams(location.search).has("film"))
+        location.replace("./gallery.html"+location.search+location.hash);
+    </script>
+    <title>溪山文化 · 内容工作台</title>
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./studio.css" />
-  </head>
+  <link rel="stylesheet" href="./portal.css"></head>
   <body>
     <aside></aside>
     <main>
@@ -16,11 +22,14 @@
     <dialog></dialog>
     <div id="toast" role="status"></div>
     <script src="./lucide.min.js"></script>
-    <script src="./app.js"></script>
+    <script src="./portal.js"></script><script src="./app.js"></script>
     <script src="./studio.js"></script>
     <script src="./experience.js"></script>
     <script>
-      init().catch((e) => alert(e.message));
+      init().catch(e => {
+        document.querySelector("section").innerHTML = '<div class="box"><h1>工作区暂时无法加载</h1><p></p><a href="gallery.html#films">浏览成品库</a>　<button onclick="location.reload()">重新加载</button></div>';
+        document.querySelector("section p").textContent=e.message;
+      });
     </script>
   </body>
 </html>

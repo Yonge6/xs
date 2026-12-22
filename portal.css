@@ -1,0 +1,22 @@
+.spaceLink,.manageSide,.spaceMode,.shelfLinks a,.shelfInfo,.shelfCovers{display:inline-flex;align-items:center;text-decoration:none}
+.spaceLink,.manageSide,.spaceMode{gap:7px;font-size:13px;white-space:nowrap;padding:8px 12px;border-radius:9px}
+.spaceLink:hover,.manageSide:hover,.shelfLinks a:hover{background:#eef4ec}
+.spaceLink.dark{background:#1b483d;color:#fff}
+.spaceLink.dark:hover{background:#25604d}
+.spaceMode{color:#577168;font-size:12px}
+.manageSide{color:#50605c;font-size:14px;gap:13px;padding:8px 13px}
+aside button,.manageSide{flex-shrink:0}
+.shelfLinks{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 2px}
+.shelfLinks a{border-radius:12px;background:white;border:1px solid var(--line);padding:13px 19px;gap:15px;transition:background .2s}
+.shelfInfo{gap:10px;margin-right:auto;white-space:nowrap}
+.shelfInfo strong{font-weight:600;color:#233631;font-size:15px}
+.shelfCovers img{height:48px;width:38px;border-radius:6px;border:2px solid white;object-fit:cover;margin-left:-8px;transition:transform .2s}
+.shelfLinks a:hover img{transform:translateX(-3px)}
+.shelfCovers img:nth-child(2){object-position:50% 37%}
+@media(max-width:1050px){.spaceMode span{display:none}.shelfCovers img:nth-child(n+3){display:none}.shelfLinks a{gap:7px;padding:10px 13px}.shelfInfo{gap:6px}}
+@media(max-width:830px){.shelfCovers{display:none}}
+@media(max-width:760px){.spaceMode{display:none}.spaceLink{font-size:13px;padding:7px 9px;gap:5px}.spaceLink svg{width:15px}header .flex:last-child{gap:4px}.shelfLinks{gap:9px;margin-top:10px}.shelfLinks a{justify-content:space-between;gap:3px}.shelfInfo strong{font-size:14px}.shelfInfo>svg{display:none}.shelfInfo{gap:7px}.shelfLinks a>svg{width:15px}.hero p{max-width:92%}}
+@media(max-width:500px){header .spaceLink svg{display:none}header .spaceLink{padding:7px}.shelfLinks a{padding:12px 10px}header select{max-width:30vw}.shelfInfo small{font-size:11px}.hero h1{font-size:21px}.hero .flex{gap:6px}}
+@media(max-width:353px){.shelfLinks a>svg{display:none}header button{padding:4px}header .spaceLink{padding:7px 4px;font-size:12px}}
+
+@media(max-width:760px){.hero p{max-width:100%;text-wrap:pretty}.workstrip+.shelfLinks{margin-top:10px}}

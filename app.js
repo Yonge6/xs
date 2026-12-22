@@ -66,7 +66,7 @@ const nav = [
     "语料库",
     "积分中心",
     "体验套餐",
-    "预览说明",
+    "工作区设置",
     "内容企划",
     "发布复盘",
     "成品库",
@@ -221,20 +221,66 @@ function demo() {
   }));
   return b;
 }
-async function api(path,data){
- if(path!=="state")throw Error("公开预览仅提供模板试写，暂不支持上传、排图或调用生成服务。")
- if(data) return {rev:data.rev+1};
- const lib=await (await fetch("collection.json")).json();
- const starter=brand("一休冥想");
- const rows=await (await fetch("examples.json")).json();
- starter.items=rows.map((r,k)=>({...r,uid:"sample"+k,version:"v1",status:"已确认",time:now(),exp:"",scope:"示例"}));
- starter.videoArchive=lib.videoArchive.filter(v=>!v.transcript);
- starter.dailyArtwork=lib.dailyArtwork;
- starter.jobs=lib.videoArchive.filter(v=>v.transcript).map(v=>({title:v.title,k:7,s:1,time:v.day,text:v.transcript,caption:v.caption,tags:v.tags,files:[v.file],model:"Gemini",refs:"一休冥想 · 创意短片"}));
- return {state:{rev:1,active:0,brands:[starter]},models:[],channels:[]};
+async function api(path,data) {
+  if(path==="asset"&&XS.session.admin) return XS.request("file",data);
+  if(path!=="state") throw Error("请登录管理员账号后再上传附件。当前未启用付费生成。");
+  if(data) return XS.save(data);
+  const session=await XS.open();
+  let state=session.admin?(await XS.request('workspace')).state:XS.guest();
+  if(!state){
+    const starter=brand("一休冥想");
+    const rows=await XS.json('./examples.json');
+    starter.items=rows.map((r,k)=>({...r,uid:"sample"+k,version:"v1",status:"已确认",time:now(),exp:"",scope:"仅内部"}));
+    starter.jobs=session.lib.videoArchive.filter(v=>v.transcript&&!v.hidden).map(v=>({title:v.title,creative:true,k:7,s:1,time:v.day,text:v.transcript,caption:v.caption,tags:v.tags,files:[v.file],model:"Gemini",refs:"一休冥想 · 创意短片"}));
+    state={rev:0,active:0,brands:[starter]};
+    if(session.admin)state.rev=(await XS.save(state)).rev;
+  }
+  return {state,models:[],channels:[]};
 }
+function mountPortal(){
+  const admin=XS.session.admin;
+  const header=document.querySelector('header');
+  const group=header.querySelector('.flex:last-child');
+  group.innerHTML='<button class="spaceMode" onclick="go(9)" title="查看保存方式">'+icon(admin?'cloud-check':'monitor')+'<span>'+(admin?'管理员 · 云端保存':'访客体验 · 本机保存')+'</span></button>'+
+    '<a class="spaceLink" href="gallery.html#films">'+icon('gallery-horizontal-end')+'成品库</a>'+
+    '<a class="spaceLink dark" href="admin.html">'+icon('settings-2')+'管理后台</a>'+
+    (admin?'<button aria-label="退出登录" title="退出登录" onclick="XS.leave()">'+icon('log-out')+'</button>':'');
+  header.querySelector('.mobile').setAttribute('aria-label','打开工作台菜单');
+  const aside=document.querySelector('aside');
+  aside.querySelector('.logo').innerHTML='<img width="39" height="39" src="mark.svg" alt=""><div>溪山文化<small>XISHAN STUDIO</small></div>';
+  aside.querySelector('.grow').insertAdjacentHTML('beforebegin','<a class="manageSide" href="admin.html">'+icon('shield-check')+'管理后台</a>');
+  if(page===0&&S.active===0){
+    const videos=XS.session.lib.videoArchive.filter(v=>!v.hidden), art=XS.session.lib.dailyArtwork.filter(v=>!v.hidden);
+    const title=document.querySelector('.hero h1');
+    if(!B.campaigns?.length){
+      title.textContent=B.name+' · 内容工作台';
+      document.querySelector('.hero p').textContent='从品牌资料开始，策划图文、撰写脚本，送审每一份内容。';
+      document.querySelector('.hero small').textContent=admin?'溪山文化　/　管理员工作区':'溪山文化　/　访客体验 · 仅在本机保存';
+    }
+    document.querySelector('.workstrip').insertAdjacentHTML('afterend',
+      '<div class="shelfLinks">'+[['创意短片',videos,'films','clapperboard'],['每日一图',art,'art','images']].map(([name,rows,hash,symbol])=>
+        '<a href="gallery.html#'+hash+'"><span class="shelfInfo">'+icon(symbol)+'<strong>'+name+'</strong><small>'+rows.length+(hash==='art'?' 张':' 支')+'</small></span>'+
+        '<span class="shelfCovers">'+rows.slice(0,4).map(r=>'<img loading="lazy" alt="" src="'+XS.asset((r.thumb||r.file).id)+'">').join('')+'</span>'+icon('arrow-up-right')+'</a>').join('')+'</div>');
+  }
+  lucide.createIcons();
+}
+function settings(){
+  const admin=XS.session.admin;
+  return head('工作区设置',admin?'管理账号 · 云端保存':'访客体验 · 本机保存')+
+    '<div class="box"><h2>'+(admin?'管理员工作区':'体验工作区')+'</h2><p>'+
+    (admin?'已保存的品牌、稿件和附件仅供登录后访问。在工作台通过审核不会自动发布。可在管理后台调整公开成品库。':'访客的资料和稿件只保存在当前浏览器，与管理员资料分开。请勿录入敏感信息。登录后使用独立云端工作区，不会自动导入访客稿件。')+
+    '</p><p class="muted">当前可用模板创作、审核和手工复盘。积分为模拟额度，未接入支付、自动投放和付费生成。</p><div class="flex"><a class="spaceLink dark" href="admin.html">'+(admin?'管理后台':'管理员登录')+'</a>'+
+    (admin?btn('退出登录','XS.leave()','log-out'):btn('重置体验数据','XS.reset()','rotate-ccw'))+'</div></div>';
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('aside').classList.remove('show')});
+window.addEventListener('unhandledrejection',e=>{if(e.reason?.message)alert(e.reason.message)});
+window.addEventListener('hashchange',()=>{
+  if(['#art','#saved','#films'].includes(location.hash))location.replace('./gallery.html'+location.hash);
+});
+
 const sync = async () => {
-  S.rev = (await api("state", S)).rev;
+  try { S.rev = (await api("state", S)).rev; }
+  catch(e){document.querySelector("header .spaceMode")?.replaceChildren("未保存 · 请刷新后重试");throw e;}
 };
 async function init() {
   const d = await api("state");
@@ -289,7 +335,7 @@ function modal(title, html, fn, submit = "保存") {
   dlg.scrollTop = 0;
 }
 function go(p, pane = "daily") {
-  if (p===12 && S.active===0) {location.href="./#films"; return}
+  if (p===12 && S.active===0 && pane!=="private") {location.href="./gallery.html#films"; return}
   galleryPane = p === 12 && ["video","image"].includes(pane) ? pane : "daily";
   filmFilter = "";
   if (p !== 10) studioDraft = null;
@@ -322,7 +368,7 @@ function go(p, pane = "daily") {
     btn("充值", "go(7)", "plus") +
     "</div><small>" +
     plans[B.plan] +
-    " · 本地体验</small></div>";
+    " · 体验积分</small></div>";
   $("header").innerHTML =
     '<div class="flex">' +
     btn(
@@ -343,10 +389,11 @@ function go(p, pane = "daily") {
       "<button ",
       '<button aria-label="新建品牌" title="新建品牌" ',
     ) +
-    '</div><div class="flex"><small class="desktop">预览版 · 刷新重置</small>' +
+    '</div><div class="flex"><small class="desktop">本地工作区</small>' +
     btn(String(B.base + B.paid), "go(7)", "coins") +
     '<span class="avatar">溪</span></div>';
   render();
+  mountPortal();
   window.scrollTo(0, 0);
 }
 async function switchBrand(i) {
@@ -362,7 +409,7 @@ function addBrand() {
   modal(
     "创建品牌",
     field("name", "品牌名称", "", "text", true) +
-      "<p>独立保存资料与账本，赠送 300 体验积分。本地工作区仅供单人试用。</p>",
+      "<p>独立保存资料与账本，赠送 300 体验积分。</p>",
     async (d) => {
       if (!d.name.trim() || S.brands.some((b) => b.name === d.name.trim()))
         throw Error("请填写未使用的名称");
@@ -397,7 +444,7 @@ function jobs(home = false) {
       .map((j, i) => [
         badge(symbols[j.k], j.k) +
           btn(esc(j.title), "edit(" + i + ")", "", "jobLink"),
-        types[j.k],
+        (j.creative?'创意短片':types[j.k]),
         jobTag(j),
         esc(j.time),
         nextAction(j, i),
@@ -565,7 +612,7 @@ function library(g) {
     tag("已确认 " + done + " / " + keys.length + " 类") +
     tag(a.length + " 条记录", "gray") +
     '</div><div class="flex">' +
-    (!g ? btn("人类图排图", "chartForm()", "orbit", "outline") : "") +
+    (!g ? btn("录入人类图", "chartForm()", "orbit", "outline") : "") +
     btn("录入资料", "record(" + g + ")", "plus", "primary") +
     '</div></div><div class="flex tabs">' +
     ["全部", ...keys]
@@ -598,8 +645,8 @@ function library(g) {
             esc(r.scope) +
             '</small><div class="row">' +
             (r.id
-              ? '<a href="./asset/' +
-                r.id +
+              ? '<a href="' +
+                XS.asset(r.id) +
                 '" download="' +
                 esc(r.file) +
                 '">' +
@@ -640,11 +687,11 @@ function record(g, i = -1, pre = {}) {
       ]) +
       "</div>" +
       field("exp", "到期日（可选）", r.exp, "date") +
-      field("asset", "附件 ≤ 64 MB · 留空保留原附件", "", "file") +
+      (XS.session.admin?field("asset","私有附件 ≤ 64 MB · 留空保留原附件","","file"):'<p class="muted">仅在当前浏览器保存文字资料。登录管理员账号后可上传附件。</p>') +
       (i >= 0 ? btn("删除记录", "removeRecord(" + i + ")", "trash-2") : ""),
     async (d) => {
       let { asset, ...data } = d;
-      if (asset.size) {
+      if (asset?.size) {
         data.id = (await api("asset", asset)).id;
         data.file = asset.name;
       }
@@ -666,14 +713,14 @@ function record(g, i = -1, pre = {}) {
   sel.onchange();
 }
 async function removeRecord(i) {
-  if (confirm("移除资料记录？已生成的稿件与本地附件仍保留。")) {
+  if (confirm("移除资料记录？已生成的稿件与附件仍保留。")) {
     B.items.splice(i, 1);
     await sync();
     dlg.close();
     go(page);
   }
 }
-function chartForm(){alert("人类图录入仅在本机工作台开放。")}
+function chartForm(){cat=1;record(0)}
 const routes = [
   "图文编辑",
   "深度写作",
@@ -901,7 +948,7 @@ function create(k) {
 function edit(i) {
   const j = B.jobs[i];
   modal(
-    types[j.k] + " · " + states[j.s],
+    (j.creative?'创意短片':types[j.k]) + " · " + states[j.s],
     "<small>" +
       esc(j.model || "本地示例") +
       '</small><details><summary>创作要求与引用</summary><p class="pre">' +
@@ -910,7 +957,7 @@ function edit(i) {
       reviewChecks(j) +
       mediaPanel(i) +
       filesPanel(j) +
-      field("title", "标题", j.title, "text", true) +
+      (j.creative?'<details><summary>成品配文与话题标签</summary><p class="pre">'+esc(j.caption)+'</p><a href="admin.html">前往成品管理</a></details>':"") + field("title", "标题", j.title, "text", true) +
       field("text", "内容", j.text, "area", true) +
       field("note", "审核意见", j.note) +
       field(
@@ -938,7 +985,7 @@ function edit(i) {
         !confirm("已核对事实、价格、授权、AI 标识及平台要求，确认通过？")
       )
         throw Error("尚未通过");
-      const uploads = [...dlg.querySelector("[name=deliverables]").files];
+      const uploads = [...(dlg.querySelector("[name=deliverables]")?.files||[])];
       const saved = [];
       for (const f of uploads) {
         if (!assetTypes.includes(f.type) || f.size > 64 * 1024 * 1024)
@@ -1015,7 +1062,7 @@ function downloadDraft(i) {
 
 function wallet() {
   return (
-    head("积分中心", "本地体验账本 · 模拟购买不会产生真实支付") +
+    head("积分中心", "体验账本 · 模拟购买不会产生真实支付") +
     '<div class="grid three">' +
     ["可用积分", "本月剩余基础额度", "购买积分余额"]
       .map(
@@ -1065,7 +1112,7 @@ async function buy(n) {
 }
 async function choose(i) {
   if (reserved()) return alert("存在预留积分，请等待任务结束后再切换。");
-  if (confirm("本地切换将重置本月赠送额度，保留购买积分。确认体验？")) {
+  if (confirm("切换将重置本月赠送额度，保留购买积分。确认体验？")) {
     B.plan = i;
     B.base = quota[i];
     B.logs.unshift([now(), plans[i] + " 额度重置", B.base, B.base + B.paid]);
@@ -1073,7 +1120,7 @@ async function choose(i) {
     go(7);
   }
 }
-function settings(){return head("预览说明","浏览素材、试写文案，并体验内容审核流程。")+'<p class="notice">本页为演示版，改动仅保留至本次刷新。请勿输入个人资料、账号或商业机密。图表计算、付费接口与真实发布均未开启。</p>'}
+
 function mediaPanel(i) {
   const j = B.jobs[i],
     vid = j.k >= 4;

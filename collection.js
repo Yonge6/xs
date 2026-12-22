@@ -8,7 +8,7 @@ const two=n=>String(n).padStart(2,'0')
 const duration=v=>Math.floor(v.seconds/60)+':'+two(v.seconds%60)
 const formats={films:'创意短片',art:'每日一图',saved:'我的收藏'}
 let all=[], list=[], tab='films', activeTag='', sort=0, slide=0, current, toastTimer
-let saved=new Set()
+let featureCount=3, saved=new Set()
 try {saved=new Set(JSON.parse(localStorage.getItem(prefix)||'[]'))}catch{}
 const features=[
  ['大象练习轻一点','当大象踮起脚尖，地板也悄悄松了手。','elephant'],
@@ -19,14 +19,17 @@ function refresh(){lucide.createIcons()}
 function hero(){
  const box=$('#feature')
  if(tab!=='films'||!$('#searchbox').hidden || activeTag){box.innerHTML='';return}
- const [title,desc,key]=features[slide], item=all.find(v=>v.title===title)
- if(!item)return
+ const pool=features.map(([name,desc,key],i)=>({desc,key,item:all.find(v=>v.file.id===['story-6919dc8870e8.mp4','film-24d178289b39.mp4','story-0797abe867cb.mp4'][i])})).filter(x=>x.item)
+ if(!pool.length){box.innerHTML='';return}
+ featureCount=pool.length
+ slide=(slide+featureCount)%featureCount
+ const {desc,key,item}=pool[slide],title=esc(item.title)
  box.innerHTML=`<div class="hero">
   <div class="heroText">
    <div class="kicker">一休冥想　·　精选<span>Yixiu Meditation</span></div>
    <h1>${title}</h1><p>${desc}</p>
    <button class="play" data-open="${item.key}">${icon('play')} 播放短片 <small>${duration(item)}</small></button>
-   <div class="featureend"><b>${two(slide+1)}</b><div class="rule"><i style="margin-left:${slide*100/3}%"></i></div><span>03</span>
+   <div class="featureend"><b>${two(slide+1)}</b><div class="rule"><i style="margin-left:${slide*100/featureCount}%"></i></div><span>${two(featureCount)}</span>
    <button class="circ" aria-label="上一部精选" data-slide="-1">${icon('arrow-left')}</button><button class="circ" aria-label="下一部精选" data-slide="1">${icon('arrow-right')}</button></div>
   </div><button class="reel" data-open="${item.key}" aria-label="播放精选短片 ${title}">${[0,1,2].map(n=>'<span><img fetchpriority="high" alt="" src="asset/'+key+n+'.jpg"></span>').join('')}</button></div>`
 }
@@ -121,7 +124,7 @@ document.addEventListener('click',async e=>{
   else {b.outerHTML=hearts(all.find(v=>v.key===d.save));refresh()}
  }
  if('filter' in d){activeTag=d.filter;paint()}
- if(d.slide){slide=(slide+Number(d.slide)+3)%3;hero();refresh()}
+ if(d.slide){slide=(slide+Number(d.slide)+featureCount)%featureCount;hero();refresh()}
  if(d.copy){
   const text=d.copy==='full'?current.caption:current.tags.join(' ')
   try{await navigator.clipboard.writeText(text);b.textContent='已复制'}
