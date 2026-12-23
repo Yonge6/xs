@@ -7,31 +7,17 @@ const viewer=$('#viewer')
 const two=n=>String(n).padStart(2,'0')
 const duration=v=>Math.floor(v.seconds/60)+':'+two(v.seconds%60)
 const formats={films:'创意短片',art:'每日一图',saved:'我的收藏'}
-let all=[], list=[], tab='films', activeTag='', sort=0, slide=0, current, toastTimer
-let featureCount=3, saved=new Set()
+let all=[], list=[], tab='films', activeTag='', sort=0, current, toastTimer
+let saved=new Set()
 try {saved=new Set(JSON.parse(localStorage.getItem(prefix)||'[]'))}catch{}
-const features=[
- ['大象练习轻一点','当大象踮起脚尖，地板也悄悄松了手。','elephant'],
- ['月亮今晚休假','海面上漂着一只浴缸。今晚，月亮也要泡个澡。','moon'],
- ['把闪电熨平','一只蜗牛，花了一整个下午，把一道闪电熨平。','lightning']
-]
 function refresh(){lucide.createIcons()}
-function hero(){
- const box=$('#feature')
- if(tab!=='films'||!$('#searchbox').hidden || activeTag){box.innerHTML='';return}
- const pool=features.map(([name,desc,key],i)=>({desc,key,item:all.find(v=>v.file.id===['story-6919dc8870e8.mp4','film-24d178289b39.mp4','story-0797abe867cb.mp4'][i])})).filter(x=>x.item)
- if(!pool.length){box.innerHTML='';return}
- featureCount=pool.length
- slide=(slide+featureCount)%featureCount
- const {desc,key,item}=pool[slide],title=esc(item.title)
- box.innerHTML=`<div class="hero">
-  <div class="heroText">
-   <div class="kicker">一休冥想　·　精选<span>Yixiu Meditation</span></div>
-   <h1>${title}</h1><p>${desc}</p>
-   <button class="play" data-open="${item.key}">${icon('play')} 播放短片 <small>${duration(item)}</small></button>
-   <div class="featureend"><b>${two(slide+1)}</b><div class="rule"><i style="margin-left:${slide*100/featureCount}%"></i></div><span>${two(featureCount)}</span>
-   <button class="circ" aria-label="上一部精选" data-slide="-1">${icon('arrow-left')}</button><button class="circ" aria-label="下一部精选" data-slide="1">${icon('arrow-right')}</button></div>
-  </div><button class="reel" data-open="${item.key}" aria-label="播放精选短片 ${title}">${[0,1,2].map(n=>'<span><img fetchpriority="high" alt="" src="asset/'+key+n+'.jpg"></span>').join('')}</button></div>`
+function updateChannels(){
+ for(const id of ['films','art']){
+  const group=all.filter(v=>v.video===(id==='films')).sort((a,b)=>b.day.localeCompare(a.day))
+  const link=$('#'+id)
+  link.querySelector('small').textContent=group.length+(id==='art'?' 张':' 支')+(group.length?' · '+group[0].day.slice(5).replace('-','.')+' 更新':'')
+  link.querySelector('.covers').innerHTML=group.slice(0,3).map(v=>'<img alt="" src="'+media(v.thumb||v.file)+'">').join('')
+ }
 }
 function hearts(item) {
  return '<button class="save" data-save="'+item.key+'" aria-label="'+(saved.has(item.key)?'取消收藏':'收藏')+esc(item.title)+'" aria-pressed="'+saved.has(item.key)+'">'+icon('heart')+'</button>'
@@ -49,13 +35,12 @@ function card(v){
 }
 function paint(){
  tab=Object.hasOwn(formats,location.hash.slice(1))?location.hash.slice(1):'films'
- for(const a of document.querySelectorAll('nav a')){a.classList.toggle('active',a.id===tab);if(a.id===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ for(const a of document.querySelectorAll('.channels a,#saved')){a.classList.toggle('active',a.id===tab);if(a.id===tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
  const group=all.filter(v=>tab==='saved'?saved.has(v.key):tab==='films'?v.video:!v.video)
  const filter=tab==='films'?['全部','奇想日常','动物主角','城市与自然',...(group.some(v=>v.transcript)?['双语新片']:[])]:tab==='art'?['全部',...new Set(group.map(x=>Number(x.day.slice(5,7))+' 月'))]:['全部','视频','图片']
  const query=$('#query').value.trim().toLowerCase()
  list=group.filter(v=>(!activeTag||v.genre===activeTag||(activeTag==='双语新片'&&v.transcript)||(activeTag==='视频'&&v.video)||(activeTag==='图片'&&!v.video))&&(!query||[v.title,v.day,v.caption,v.transcript,v.genre].join(' ').toLowerCase().includes(query)))
  if(sort) list.sort((a,b)=>(sort===1?1:-1)*b.day.localeCompare(a.day))
- hero()
  $('#heading').innerHTML=formats[tab]+'<sup>'+list.length+'</sup>'
  $('#filters').innerHTML=filter.map((name,i)=>`<button class="${(activeTag||'全部')===name?'active':''}" data-filter="${i?esc(name):''}">${name}</button>`).join('')
  $('#order').innerHTML=icon(sort===2?'arrow-up-narrow-wide':'arrow-down-wide-narrow')+['推荐顺序','最新在前','最早在前'][sort]
@@ -124,7 +109,6 @@ document.addEventListener('click',async e=>{
   else {b.outerHTML=hearts(all.find(v=>v.key===d.save));refresh()}
  }
  if('filter' in d){activeTag=d.filter;paint()}
- if(d.slide){slide=(slide+Number(d.slide)+featureCount)%featureCount;hero();refresh()}
  if(d.copy){
   const text=d.copy==='full'?current.caption:current.tags.join(' ')
   try{await navigator.clipboard.writeText(text);b.textContent='已复制'}
@@ -155,6 +139,7 @@ async function loadCollection(){
  const first=!collectionVersion
  collectionVersion=version
  all=[...data.videoArchive.map(v=>({...v,video:true})),...data.dailyArtwork.map(v=>({...v,video:false,genre:Number(v.day.slice(5,7))+' 月'}))].map(v=>({...v,key:v.file.id,tags:v.caption.match(/#[\p{L}\p{N}_]+/gu)||[]}))
+ updateChannels()
  paint()
  if(!first)return
  const requested=new URLSearchParams(location.search).get('film')

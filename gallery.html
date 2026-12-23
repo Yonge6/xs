@@ -10,14 +10,15 @@
 <body>
 <header><div class="shell mast">
  <a class="identity" href="#films"><img src="mark.svg" width="40" height="40" alt=""><span>溪山文化<small>XISHAN STUDIO</small></span></a>
- <nav aria-label="作品类别">
- <a href="#films" id="films">视频作品</a><a href="#art" id="art">每日一图</a><a href="#saved" id="saved">我的收藏</a>
- </nav>
- <div class="tools"><button id="find" aria-label="搜索作品" title="搜索作品"><i data-lucide="search"></i></button><a class="desk" href="./">工作台</a><a class="desk dark" href="admin.html">管理后台</a></div>
+ <div class="tools"><a class="desk" href="./">工作台</a><a class="desk dark" href="admin.html">管理后台</a></div>
 </div></header>
 <main class="shell">
- <div id="feature"></div>
- <div class="bar"><h2 id="heading"></h2><div class="filters" id="filters"></div><button id="order"><i data-lucide="arrow-down-wide-narrow"></i>推荐顺序</button></div>
+ <nav class="channels" aria-label="作品类别">
+  <a href="#films" id="films"><span>创意短片<small></small></span><span class="covers" aria-hidden="true"></span></a>
+  <a href="#art" id="art"><span>每日一图<small></small></span><span class="covers" aria-hidden="true"></span></a>
+ </nav>
+ <div class="bar"><h2 id="heading"></h2><div class="filters" id="filters"></div><a id="saved" href="#saved"><i data-lucide="heart"></i>我的收藏</a>
+ <button id="find" aria-label="搜索作品" title="搜索作品"><i data-lucide="search"></i></button><button id="order"><i data-lucide="arrow-down-wide-narrow"></i>推荐顺序</button></div>
  <div id="searchbox" hidden><i data-lucide="search"></i><input id="query" placeholder="搜索片名、日期、配文…" autocomplete="off" aria-label="搜索作品"><button aria-label="关闭搜索" id="clear"><i data-lucide="x"></i></button></div>
  <div id="results" aria-live="polite"></div>
  <div id="grid"></div>
