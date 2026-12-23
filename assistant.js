@@ -58,7 +58,7 @@ const labels={
  geo:['AI 有没有引用品牌？','geo ai引用 人工智能搜索 生成式引擎 品牌提及 大模型收录 引用官网 被回答推荐 chatgpt 豆包 deepseek gemini'],
  audit:['官网有哪些问题？','查网站 站点地图 技术问题 网站检查 收录 抓取 官网问题 SEO审计 页面检查'],
  links:['怎么追踪四个平台的效果？','utm 追踪链接 渠道链接 渠道转化 哪个平台有效 哪个渠道效果好 来源链接 咨询归因 怎么追踪数据 各平台转化率'],
- daily:['今天发出去了吗？','每日自动化 每天出图 发布状态 今天发布成功了吗 定时发布 什么时候发 排期 回执 受阻 为什么没发 账号异常 四个平台发送 核验 卡住 登录失效 instagram youtube tiktok pinterest 代发'],
+ daily:['今天发出去了吗？','每日自动化 每天出图 频率 视频计划 图文计划 发布时间 添加账号 发布状态 今天发布成功了吗 定时发布 什么时候发 排期 回执 受阻 为什么没发 账号异常 四个平台发送 核验 卡住 登录失效 instagram youtube tiktok pinterest 代发'],
  art:['最新一张日图是什么？','每日一图 今日图片 日图海报 今天的图 最近一张 最新一张图 以前的图 看图片'],
  film:['帮我挑一支创意短片','创意短片 成品库 选片 找视频 推荐视频 影片 看短片 字幕 英语旁白'],
  copy:['怎样复制文案和标签？','复制文案 复制标签 复制配文 话题标签 下载字幕 保存原图 图片下载 下载成品 视频下载 配文在哪里'],
@@ -89,7 +89,7 @@ const contexts=()=>{let picks=perPage[pageId()]||perPage[0]
  if(workspace&&pageId()===12&&!yixiu())picks=['review','materials','post','video']
  if(pageId()===14){const v=['获客概览','SEO 选题','GEO 引用','渠道转化','网站检查'].indexOf(one('.gTabs .on')?.textContent)
   if(v>0){const k=perPage[14][v];picks=[k,...picks.filter(t=>t!==k)]}}
- return yixiu()?picks:picks.filter(k=>!['daily','art','film','edit','saved','copy'].includes(k)).concat('brand','plan','growth','review').filter((x,i,a)=>a.indexOf(x)===i)
+ return yixiu()?picks:picks.filter(k=>!['art','film','edit','saved','copy'].includes(k)).concat('brand','plan','growth','review').filter((x,i,a)=>a.indexOf(x)===i)
 }
 const topicPaths=[
  'M4 19V5m0 14h16M7 14l5-6 3 3 5-6M16 5h4v4',
@@ -139,7 +139,8 @@ const pickDay=(day)=>act('查看 '+day+' 回执',()=>{
 })
 const mkDay=d=>d.toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})
 async function publishing(q){
- if(!yixiu())return answer('每日自动化目前连接一休冥想。切换品牌后可以查看它的出图和发布记录。',to('工作区设置',9))
+ if(workspace&&(!yixiu()||!Schedules.legacy('image')||!Schedules.legacy('video')||/频率|计划|几点|添加账号|时间设置/.test(q)))return answer(name()+' · '+Schedules.summary()+'。'+(signed()?'按北京时间执行，发布前核验所选账号。':'访客计划只在本机预览。'),to('每日自动化',13),act('图文计划',()=>{go(13);Schedules.edit('image')}),act('视频计划',()=>{go(13);Schedules.edit('video')}))
+ if(!yixiu())return answer('请在工作台的「每日自动化」设置图文和视频排期。',to('每日自动化',13))
  if(!signed())return answer('一休每天北京时间 08:30 制作日图，定稿后入库，20:30 核验四个平台。公开作品只能证明已入库，登录后才能确认实际发布状态。',gallery?to('查看每日自动化',13):login(),askNext('看看最新日图','art'))
  let report
  try{report=await XS.request('yixiu')}catch{return answer('暂时读不到平台回执。请刷新并确认管理账号仍在登录。',to('每日自动化',13))}

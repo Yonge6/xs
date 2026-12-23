@@ -1,5 +1,6 @@
 let dailyView, noticeTimeout, recentDay;
 function stopInlineDaily(){
+ Schedules.stop()
  dailyView?.dispose();
  dailyView=null;
 }
@@ -17,7 +18,7 @@ function loginInline(){
  dlg.querySelector('[name=password]').focus()
 }
 function dailyScreen(){
- return AutoLogo.card()+'<div class="inlineDaily"><div id="daily">正在读取每日自动化…</div><div class="row"><h2>近期每日图</h2>'+btn('流量增长','go(14)','chart-no-axes-combined','outline')+'</div><div class="dayCards"></div></div>'
+ return Schedules.panel()+AutoLogo.card()+(!Portfolio.daily()?'':'<div class="inlineDaily"><div id="daily">正在读取每日自动化…</div><div class="row"><h2>近期每日图</h2>'+btn('流量增长','go(14)','chart-no-axes-combined','outline')+'</div><div class="dayCards"></div></div>')
 }
 function renderDays(){
  const target=$('.dayCards');if(!target)return;
@@ -41,6 +42,7 @@ async function copyDailyText(i){
  try{await navigator.clipboard.writeText(XS.session.lib.dailyArtwork[i].caption);dlg.querySelector('button[onclick^="copyDailyText"]').textContent='已复制'}catch{inlineNotice('请选中文案复制')}
 }
 function startInlineDaily(){
+ Schedules.mount();if(!Portfolio.daily())return
  dailyView=createDaily($('#daily'),{dialog:dlg,initial:recentDay,select:day=>recentDay=day,modal:(title,body,submit,fn)=>modal(title,body,fn,submit),browse:()=>$('.dayCards').scrollIntoView({block:'start'}),note:inlineNotice,refresh:()=>lucide.createIcons(),signIn:loginInline,
  items:()=>XS.session.lib.dailyArtwork,fill:renderDays,edit:v=>dayDetail(XS.session.lib.dailyArtwork.indexOf(v),true)});
  dailyView.start();renderDays();

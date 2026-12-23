@@ -13,12 +13,15 @@ function createDaily(root, options){
   const notes = {login:'账号需要重新登录。',verification:'需要完成平台验证。',handoff:'当时浏览器由用户接管，平台状态未核验。',blocked:'平台操作受阻，请在原任务中检查。',paused:'原任务已暂停。',missing:'未收到平台回执。',conflict:'平台记录与排期清单不一致。',evidence:'缺少可核验的排期时间或公开链接。'};
   const clock = (value,day=false) => value?new Date(value).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(day?5:11,16):'—';
   let report, selected=options.initial, loading=false;
+  const original=typeof Schedules==='undefined'||Schedules.legacy('image');
+  const description=original?'每日自动化':'原日图任务记录';
   function guest(){
     root.innerHTML=`<div class="flowHead"><h2>${icon('calendar-clock')}一休冥想 · 每日自动化</h2><button class="primary" id="enterDaily">${icon('lock-keyhole')}登录查看发布状态</button></div>
     <div class="journey"><div><b>08:30</b><strong>每日出图</strong><p>生成一张品牌日图，核对画面与品牌标识。</p></div>
     <div><b>定稿后</b><strong>自动入库</strong><p>同一张图匹配四份平台文案，校验后收录到成品库。</p></div>
     <div><b>20:30</b><strong>发布与核验</strong><p>核对平台排期、账号与公开链接，逐个平台记录结果。</p></div></div>
     <div class="flowFoot"><p>北京时间　·　Instagram / Pinterest / TikTok / YouTube</p><a href="#catalog">浏览每日一图 ${icon('arrow-up-right')}</a></div>`;
+    if(!original){root.querySelector('h2').textContent='一休冥想 · '+description;root.querySelector('.journey').remove();root.querySelector('.flowFoot p').textContent='登录后查看原有回执'}
     root.querySelector('#enterDaily').onclick=()=>{signIn(false)};
     footer();refresh();
   }
@@ -28,10 +31,10 @@ function createDaily(root, options){
     const row=rows.find(r=>r.day===selected)||rows[0];
     const logoStatus=({applied:'已自动加 Logo',existing:'已有 Logo，保留原件',disabled:'本次未启用加标'})[row?.logoState];
     const now=clock(Date.now());
-    const headline=current?(current.hidden?'今日已入库 · 已隐藏':'今日已入库'):(now<'08:30'?'今日等待出图':'今日成品尚未回传');
-    if(!row){root.innerHTML='<h2>一休冥想 · 每日自动化</h2><p>尚未回传记录，原任务每天 08:30 制作日图，20:30 核验发布。</p>';return}
+    const headline=!original?'原日图回执':current?(current.hidden?'今日已入库 · 已隐藏':'今日已入库'):(now<'08:30'?'今日等待出图':'今日成品尚未回传');
+    if(!row){root.innerHTML='<h2>一休冥想 · 每日自动化</h2><p>尚未回传原日图任务记录。</p>';return}
     const counts=status=>Object.values(row.channels).filter(v=>v.status===status).length;
-    root.innerHTML=`<div class="flowHead"><div><h2>${icon('calendar-clock')}一休冥想 · 每日自动化</h2><p>北京时间 08:30 制作与排期　/　20:30 发布与核验</p></div>
+    root.innerHTML=`<div class="flowHead"><div><h2>${icon('calendar-clock')}一休冥想 · ${description}</h2><p>${original?'北京时间 08:30 制作与排期　/　20:30 发布与核验':'仅展示历史记录。新任务请查看上方计划执行记录。'}</p></div>
      <div class="flowTools"><select aria-label="查看日期" id="pickDay">${rows.map(r=>'<option value="'+esc(r.day)+'" '+(r.day===row.day?'selected':'')+'>'+esc(r.day)+(r.day===today?' · 今天':'')+'</option>').join('')}</select>
      <button class="border" id="pullDaily" title="刷新发布状态" aria-label="刷新发布状态">${icon('refresh-cw')}</button></div></div>
      <div class="flowNotice"><strong>${esc(today.slice(5))} · ${headline}</strong><span>最近同步　${clock(synced,true)}</span></div>

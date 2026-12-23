@@ -1,0 +1,28 @@
+.spPanel{margin:0 0 20px;min-width:0}.spPanel h1,.spPanel h2{margin:0 0 6px}.spPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.spCard{border:1px solid #dfe8e0;border-radius:17px;background:#fff;display:flex;flex-direction:column;padding:20px;min-width:0}
+.spRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spRow>strong,.spRow>span:not(.spPill){min-width:0;overflow-wrap:anywhere;flex:1}
+.spRow button{white-space:nowrap}.spIcon{display:grid;place-items:center;max-width:36px;height:36px;color:#17624c;background:#e9f5ed;border-radius:10px}
+.spPair .spCard:nth-child(2) .spIcon{color:#905026;background:#fff2de}.spPill{font-size:12px;color:#175941;background:#e8f5ed;line-height:1.55;padding:3px 9px;border-radius:30px;white-space:nowrap}
+.spPill.paused{color:#64756f;background:#f1f3ef}.spPill.warn{color:#974d14;background:#fff1d7}
+.spMain{font-size:clamp(18px,1.6vw,24px);font-weight:650;line-height:1.4;margin:15px 0 4px;font-variant-numeric:tabular-nums}
+.spMeta,.spHelp,.spNext,.spEditor small,.spPanel small:not(.spPill){font-size:13px;color:#63756d;line-height:1.65}
+.spNext{padding:13px 0;margin-top:auto}.spNext time{white-space:nowrap;margin-right:5px;display:inline-block}
+.spTargets{margin:10px 0 0;padding:0;list-style:none}.spTargets li{display:flex;justify-content:space-between;gap:6px;font-size:13px;border-top:1px solid var(--line);padding:7px 0}
+.spTargets li span{overflow-wrap:anywhere}.spTargets small{white-space:nowrap}.spLog{margin:14px 0 0}.spLog button{font-size:13px;padding:6px 8px}
+.spEntry{border-top:1px solid var(--line);margin-top:10px;padding:13px 0 0;font-size:14px}.spReceipt{padding:8px 0 0;font-size:13px}.spReceipt span{min-width:110px}
+.spLog .spHelp{margin-bottom:0}.spHelp{margin:10px 0}.spCard .pfActions{border-top:1px solid var(--line);padding-top:14px}
+.spDialog{width:min(720px,95vw);max-height:92dvh}.spDialog form{min-width:0}.spEditor [hidden]{display:none!important}
+.spEditor label{font-size:13px;min-width:0;margin:11px 0 6px}.spEditor input,.spEditor select{font-size:14px;min-width:0;margin-top:4px}
+.spEditor textarea{min-height:72px}.spEditor .grid.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.spEditor .spRow{margin:12px 0 5px}.spEditor .spRow button{padding:6px;font-size:13px;color:var(--g)}.spEditor .spHelp{font-size:12px}
+#spPreview{white-space:pre-line;overflow-wrap:anywhere;line-height:1.7;color:#195946;background:#eef5ef;padding:11px 13px;border-radius:10px;font-size:13px;margin:12px 0 0}
+#spDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#spDays input{position:absolute;width:1px;opacity:0}#spDays span{display:block;text-align:center;cursor:pointer;font-size:13px;padding:9px 0;border:1px solid var(--line);border-radius:8px;background:#fff}
+#spDays input:checked+span{background:#185949;color:#fff;border-color:#185949}#spDays input:focus-visible+span{outline:2px solid var(--g);outline-offset:2px}
+#spTimes{display:flex;gap:10px;flex-wrap:wrap}.spTime{display:flex;align-items:center;gap:3px;min-width:140px}.spTime input{flex:1;max-width:180px;margin:0}
+.spTarget{display:grid;grid-template-columns:1fr 1.45fr 1fr 32px;align-items:end;gap:8px}.spTarget .spRemove{margin-bottom:9px}
+.spEditor .spRemove{padding:7px;color:#7c8783}#spReuse{width:auto;max-width:100%}.spEditor .spConsent{line-height:1.6}
+@media(max-width:780px){.spPair{grid-template-columns:100%;gap:11px}.spCard{padding:15px}.spEditor .spTarget{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:4px;border-top:1px solid var(--line);margin:12px 0}.spEditor .spTarget .spRemove{justify-self:end}.spDialog{padding:18px}.spRow{gap:7px}.spTime{min-width:122px}.spReceipt>span:first-child{flex-basis:100%}.spPanel .spRow>strong{flex-basis:90px}}
+@media(max-width:420px){.spEditor .grid.two{grid-template-columns:1fr;gap:0}.spEditor input[type=time],.spEditor input[type=date]{max-width:100%}#spDays span{font-size:12px}.spDialog{padding:13px}.spRow>strong{font-size:14px}.spEditor .spRow>strong{flex-basis:100%}}
+.workflowRow .dailyFlow{min-width:0;flex-wrap:wrap;gap:6px 18px}.workflowRow .dailyFlow span,.workflowRow .dailyTitle{white-space:normal;overflow-wrap:anywhere;min-width:0}.workflowRow .dailyCount{flex-shrink:0}.workflowRow .dailyTitle{max-width:280px}
+@media(max-width:620px){.workflowRow .dailyFlow{flex-direction:column;align-items:start;line-height:1.5;font-size:12px;gap:4px}.workflowRow .dailyFlow b{display:inline-block;font-size:12px;min-width:34px}.spEditor .spRow>strong{flex-basis:90px}.spEditor label{margin:7px 0 4px}}

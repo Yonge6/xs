@@ -252,6 +252,7 @@ function mountPortal(){
   const aside=document.querySelector('aside');
   aside.querySelector('.logo').innerHTML='<img width="39" height="39" src="mark.svg" alt=""><div>溪山文化<small>XISHAN STUDIO</small></div>';
   aside.querySelector('.grow').insertAdjacentHTML('beforebegin',btn('管理后台','go(17)','shield-check','manageSide'+(page===17?' on':'')));
+  if(page===0&&!Portfolio.daily())(document.querySelector('.workstrip')||document.querySelector('.hero'))?.insertAdjacentHTML('afterend',Schedules.home());
   if(page===0&&Portfolio.daily()){
     const videos=XS.session.lib.videoArchive.filter(v=>!v.hidden), art=XS.session.lib.dailyArtwork.filter(v=>!v.hidden);
     const title=document.querySelector('.hero h1');
@@ -264,13 +265,9 @@ function mountPortal(){
       '<div class="shelfLinks">'+[['创意短片',videos,'films','clapperboard'],['每日一图',art,'art','images']].map(([name,rows,hash,symbol])=>
         '<a href="#12/'+(hash==='art'?'image':'video')+'"><span class="shelfInfo">'+icon(symbol)+'<strong>'+name+'</strong><small>'+rows.length+(hash==='art'?' 张':' 支')+'</small></span>'+
         '<span class="shelfCovers">'+rows.slice(0,4).map(r=>'<img loading="lazy" alt="" src="'+XS.asset((r.thumb||r.file).id)+'">').join('')+'</span>'+icon('arrow-up-right')+'</a>').join('')+'</div>');
-    const recent=art[0];
-    document.querySelector('.shelfLinks').insertAdjacentHTML('afterend',
-      '<button type="button" class="workflowRow" onclick="go(13)"><span class="dailyIcon">'+icon('calendar-clock')+'</span><div class="dailyTitle"><strong>每日出图与发布</strong><small>一休冥想 · 北京时间</small></div>'+
-      '<div class="dailyFlow"><span><b>08:30</b> 自动出图</span>'+icon('chevron-right')+'<span>定稿入库</span>'+icon('chevron-right')+'<span><b>20:30</b> 四平台发布核验</span></div>'+
-      '<div class="dailyCount"><span>查看流程'+icon('arrow-down-right')+'</span><small>'+(recent?'最新作品 '+esc(recent.day):'查看成品库')+'</small></div></button>');
+    document.querySelector('.shelfLinks').insertAdjacentHTML('afterend',Schedules.home());
     const slot=document.querySelector('.dailyCount');
-    if(admin)XS.request('yixiu').then(({today,rows,accountCheck})=>{
+    if(admin&&Schedules.legacy('image'))XS.request('yixiu').then(({today,rows,accountCheck})=>{
       const row=rows[0];
       if(!row||!slot.isConnected)return;
       const channels=Object.values(row.channels),count=s=>channels.filter(x=>x.status===s).length;
@@ -285,7 +282,7 @@ function settings(){
   const admin=XS.session.admin;
   return head('工作区设置',admin?'管理账号 · 云端保存':'访客体验 · 本机保存')+
     '<div class="box"><h2>'+(admin?'管理员工作区':'体验工作区')+'</h2><p>'+
-    (admin?'已保存的品牌、稿件和附件仅供登录后访问。在工作台通过审核不会自动发布。可在管理后台调整公开成品库。':'访客的资料和稿件只保存在当前浏览器，与管理员资料分开。请勿录入敏感信息。登录后使用独立云端工作区，不会自动导入访客稿件。')+
+    (admin?'已保存的品牌、稿件和附件仅供登录后访问。开启审核后发布的计划会在审核通过且到达发布时间后执行。可在管理后台调整公开成品库。':'访客的资料和稿件只保存在当前浏览器，与管理员资料分开。请勿录入敏感信息。登录后使用独立云端工作区，不会自动导入访客稿件。')+
     '</p><p class="muted">当前可用模板创作、审核和手工复盘。积分为模拟额度，未接入支付、自动投放和付费生成。</p><div class="flex">'+btn(admin?'管理后台':'管理员登录',admin?'go(17)':'loginInline()','shield-check','spaceLink dark')+
     (admin?btn('退出登录','XS.leave()','log-out'):btn('重置体验数据','XS.reset()','rotate-ccw'))+'</div></div>';
 }
@@ -357,7 +354,7 @@ function go(p, pane = "daily") {
   filmFilter = "";
   if (p !== 10) studioDraft = null;
   if (p !== 11) reviewFilter = "";
-  page = nav[p] && !(p===13 && !Portfolio.daily()) ? p : 0;
+  page = nav[p] ? p : 0;
   location.replace("#" + page + (galleryPane === "daily" ? "" : "/" + galleryPane));
   cat = -1;
   filter = "";
@@ -366,7 +363,7 @@ function go(p, pane = "daily") {
     '<div class="logo">' +
     icon("mountain-snow") +
     "<div>溪山文化<small>XISHAN CULTURE</small></div></div>" +
-    [0,15,14,16,10,3,12,...(Portfolio.daily()?[13]:[]),11,1,2,4,5,6,7,8,9]
+    [0,15,14,16,10,3,12,13,11,1,2,4,5,6,7,8,9]
       .map(
         (i) =>
           (({

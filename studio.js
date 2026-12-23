@@ -736,7 +736,7 @@ function reviewPage() {
   return (
     '<div class="row"><div>' +
     head("发布复盘", "先审核稿件，再手动登记发布与效果。") +
-    (Portfolio.daily() ? btn("查看每日自动化","go(13)","calendar-clock","outline") : "") +
+    (typeof Schedules!=="undefined" ? btn("查看每日自动化","go(13)","calendar-clock","outline") : "") +
     "</div>" +
     btn("新建企划", "startStudio()", "plus", "primary") +
     "</div>" +
@@ -1233,7 +1233,7 @@ const Portfolio=(()=>{
   catch(e){S=JSON.parse(snapshot);setActive();throw e}
  }
  async function enter(i,p=-1,dest=page){
-  if(busy||switching)return
+  if(busy||switching){menu();return}
   if($('#brief')&&!confirm('切换后当前未保存的企划会关闭。继续吗？')){menu();return}
   switching=true
   try{

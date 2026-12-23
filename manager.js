@@ -21,7 +21,7 @@ const Manager=(()=>{
   const cards=[['品牌与项目',15,'layout-grid'],['推广物料',16,'images'],['内容审核',3,'clipboard-check'],['流量增长',14,'chart-no-axes-combined'],['积分流水',7,'coins']]
   return '<div class="mgPanel"><div class="pfTop"><div><h1>管理后台</h1><small>'+esc(Portfolio.fullname())+'　/　'+(admin?'管理员 · 云端保存':'访客 · 本机工作区')+'</small></div><div class="pfActions">'+
     (admin?btn('修改密码','Manager.changePassword()','key-round','outline')+btn('退出登录','XS.leave()','log-out','outline'):btn('管理员登录','loginInline()','lock-keyhole','primary'))+'</div></div>'+
-    '<div class="mgTools">'+cards.map(([t,n,s])=>btn(t,'go('+n+')',s)).join('')+'</div>'+AutoLogo.card()+
+    '<div class="mgTools">'+cards.map(([t,n,s])=>btn(t,'go('+n+')',s)).join('')+'</div>'+Schedules.panel(true)+AutoLogo.card()+
     (main?'<div class="inlineDaily"><div id="daily">正在读取发布状态…</div></div>':'')+
     '<div class="box mgCatalog" id="mgCatalog"><div class="pfTop"><h2>成品管理</h2><input type="search" placeholder="搜索作品、配文或标签" aria-label="搜索作品" value="'+esc(find)+'" oninput="Manager.search(this.value)"></div><div class="pfActions" id="mgTabs"></div><div id="mgList"></div><button id="mgMore" type="button" class="outline" onclick="Manager.more()">加载更多</button></div></div>'
  }
@@ -50,7 +50,7 @@ const Manager=(()=>{
   },'保存到成品库')
  }
  function mount(){
-  paint()
+  paint();Schedules.mount()
   if(!Portfolio.daily())return
   dailyView=createDaily($('#daily'),{dialog:dlg,initial:recentDay,select:day=>recentDay=day,
    modal:(title,body,submit,fn)=>modal(title,body,fn,submit),browse:()=>{select('image');$('#mgCatalog').scrollIntoView({block:'start'})},
