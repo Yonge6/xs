@@ -296,7 +296,7 @@ function rotate(){
  label.classList.remove('swap');void label.offsetWidth;label.classList.add('swap')
 }
 function update(){
- host.toggleAttribute('compact',workspace&&[0,11,13,17,18,19,20].includes(page))
+ host.toggleAttribute('compact',workspace)
  launch.title='打开溪山 AI 助手'
  const key=JSON.stringify([signed(),workspace&&home()?Portfolio.scopeKey():-1,name()])
  const screen=pageId()+'-'+pageLabel()

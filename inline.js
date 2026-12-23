@@ -18,12 +18,12 @@ function loginInline(){
  dlg.querySelector('[name=password]').focus()
 }
 function dailyScreen(){
- return Schedules.panel()+AutoLogo.card()+(!Portfolio.daily()?'':'<div class="inlineDaily"><div id="daily">正在读取每日自动化…</div><div class="row"><h2>近期每日图</h2>'+btn('流量增长','go(14)','chart-no-axes-combined','outline')+'</div><div class="dayCards"></div></div>')
+ return Schedules.panel()+AutoLogo.card()+(!Portfolio.daily()?'':'<div class="inlineDaily"><div id="daily">正在读取每日自动化…</div><div class="row"><h2>近期每日图</h2>'+btn('查看全部图片',"go(12,'image')",'arrow-up-right','outline')+'</div><div class="dayCards"></div></div>')
 }
 function renderDays(){
  const target=$('.dayCards');if(!target)return;
  const rows=XS.session.lib.dailyArtwork;
- target.innerHTML=rows.map((v,i)=>'<button class="dayTile" onclick="dayDetail('+i+')"><img loading="lazy" src="'+XS.asset(v.file.id)+'" alt=""><strong>'+esc(v.title)+'</strong><small>'+esc(v.day)+(v.hidden?' · 已隐藏':'')+'</small></button>').join('')
+ target.innerHTML=rows.slice(0,6).map((v,i)=>'<button class="dayTile" onclick="dayDetail('+i+')"><img loading="lazy" src="'+XS.asset((v.thumb||v.file).id)+'" alt=""><strong>'+esc(v.title)+'</strong><small>'+esc(v.day)+(v.hidden?' · 已隐藏':'')+'</small></button>').join('')
 }
 function dayDetail(i,edit=false){
  const row=XS.session.lib.dailyArtwork[i];if(!row)return;

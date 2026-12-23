@@ -33,7 +33,7 @@ const Schedules=(()=>{
  function panel(compact=false){
   const title=compact?'<h2>每日自动化</h2>':'<h1>每日自动化</h1>'
   return '<div class="spPanel"><div class="pfTop"><div>'+title+'<small>'+esc(P.fullname())+'　/　北京时间 · UTC+8</small></div><div class="pfActions">'+
-   btn('运营日历','go(18)','calendar-days','outline')+btn('账号管理','go(19)','contact-round','outline')+(compact?btn('全部计划','go(13)','calendar-days','outline'):btn('品牌与项目','go(15)','layout-grid','outline'))+
+   (compact?btn('运营日历','go(18)','calendar-days','outline')+btn('账号管理','go(19)','contact-round','outline')+btn('全部计划','go(13)','calendar-days','outline'):btn('品牌与项目','go(15)','layout-grid','outline'))+
    (!signed()&&!P.daily()?btn('管理员登录','loginInline()','lock-keyhole','primary'):'')+'</div></div>'+
    '<div class="spPair">'+T.media.map(card).join('')+'</div>'+
    '<p class="spHelp">'+(signed()?'云端按北京时间排队。首次启用自定义计划请提前 5 小时设置，Mac 在线接入后每 15 分钟检查。账号不符会停止，超过计划时间 6 小时不补发。':'访客计划只在当前浏览器预览，不会触发制作或发布。登录管理员账号后可设置云端计划。')+'</p>'+

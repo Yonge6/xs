@@ -106,3 +106,71 @@ body:has(.newViewer[open]){overflow:hidden}
 }
 @media(max-width:434px){.newWork-video .newCaption svg{display:none}}
 @media(max-width:346px){.newCaption span span{display:none}.hero.hasNewWorks h1{font-size:19px}.newIntro .flex{flex-wrap:wrap}}
+
+/* Owner workspace */
+body{background:#f6f7f3}
+.studioNav{display:flex;flex-direction:column;gap:6px}
+.studioNav button,.studioNav summary{font-size:15px;min-height:45px;padding:11px 14px;justify-content:flex-start;gap:13px;margin:0;display:flex;align-items:center;border-radius:11px;color:#415b52;width:100%;white-space:nowrap}
+.studioNav button:hover,.studioNav summary:hover{background:#f1f5ef}
+.studioNav button.on{background:#e2efe7;color:#124d3a;font-weight:600}
+.studioNav hr{height:1px;border:none;width:calc(100% - 26px);background:#e7eae5;margin:13px auto}
+.studioNav .navFold{margin:0;padding:0;border:none;background:none}
+.navFold summary{cursor:pointer;list-style:none}
+.navFold summary::-webkit-details-marker{display:none}
+.navFold summary svg:last-child{margin-left:auto;width:14px}
+.navFold[open] summary svg:last-child{transform:rotate(180deg)}
+.navFold button{padding:7px 8px 7px 22px;font-size:14px;min-height:36px}
+.navFold button svg{width:15px}
+header .spaceLink{border:1px solid #d7e1d9;padding:7px 15px}
+header .pfAdd{display:none}
+.ownerHero{isolation:isolate}
+.hero.ownerHero h1{font:700 clamp(29px,3.2vw,52px)/1.25 'Songti SC',STSong,serif;letter-spacing:.065em;margin:14px 0 7px;overflow-wrap:anywhere}
+.hero.ownerHero small{font-size:13px;color:#496257;letter-spacing:.055em}
+.hero.ownerHero p{font-size:15px;margin:0 0 22px;color:#435e52}
+.hero.ownerHero .flex button{font-size:15px;padding:11px 20px;border-radius:10px}
+.deskGrid{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.todayList{background:white;border:1px solid #e2e8df;border-radius:17px;min-width:0;padding:20px 24px 10px}
+.todayList h2{font-size:18px;margin:0;letter-spacing:.02em}
+.todayList .row{margin:0 0 8px}
+.todayList .row button{font-size:13px;padding:6px 0;color:#64796d}
+.todayList .row button svg{width:15px}
+.todayLine,.draftLine{width:100%;padding:15px 0;min-height:59px;display:flex;align-items:center;justify-content:flex-start;gap:11px;border-radius:0;font-size:14px}
+.todayList button:hover{color:#13634c;background:#f6faf6}
+.todayLine+.todayLine,.draftLine+.draftLine{border-top:1px solid #eef1ec}
+.todayLine span{white-space:nowrap}
+.todayLine b,.draftLine span:first-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.todayLine b{margin-left:auto;font-weight:400;font-size:13px;color:#416b57}
+.draftLine .tag{margin-left:auto;flex:none;font-size:12px}
+.todayLine svg,.draftLine svg{color:#4b7765;width:18px;flex:none}
+.todayLine svg:last-child,.draftLine svg:last-child{width:15px;color:#869d90}
+.startHere{padding:18px 0;color:#687c70}
+.workTabs{display:flex;align-items:center;gap:16px;border-bottom:1px solid #dde5dd;margin-bottom:24px;overflow:auto;scrollbar-width:none}
+.workTabs button{border-radius:0;border-bottom:2px solid transparent;padding:10px 6px 12px;color:#62786c;flex:none}
+.workTabs .on{color:#174e3c;background:transparent;border-color:currentColor}
+.creationHelp{margin-top:24px;color:#617467}
+.creationHelp summary{cursor:pointer}
+@media(max-width:1140px){
+ .todayList{padding:14px 16px 6px}.deskGrid{gap:14px}
+ .hero.ownerHero .flex button{padding:10px 15px;font-size:14px}
+}
+@media(max-width:960px){
+ .deskGrid{grid-template-columns:1fr}
+ .hero.ownerHero h1{margin:1px 0 6px;font-size:26px}
+ .hero.ownerHero p{font-size:14px;margin:0 0 12px}
+ .hero.ownerHero .flex button{padding:8px 16px}
+ .ownerHero .newIntro{position:relative}
+}
+@media(max-width:760px){
+ .workTabs{gap:10px;margin-bottom:16px}
+ .workTabs button{font-size:13px;padding:9px 3px}
+ .deskGrid{margin-top:13px}
+ .todayList h2{font-size:17px}
+ .todayLine,.draftLine{min-height:51px;padding:11px 0;gap:7px}
+ header #pfSwitch{max-width:min(40vw,200px)}
+}
+.writingOptions{margin:12px 0 20px;border-block:1px solid #e0e7de;padding:14px 0}
+.writingOptions summary{color:#436253;cursor:pointer}
+.writingOptions[open] summary{margin-bottom:12px}
+.ownerHero .newIntro{padding-top:6px}
+@media(min-width:961px){.hero.ownerHero.hasNewWorks canvas{max-height:50%}}
+@media(max-width:760px){.ownerHero .newIntro{padding-top:0}}

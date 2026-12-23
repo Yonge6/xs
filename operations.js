@@ -52,8 +52,8 @@ const Ops=(()=>{
  }
  const pickScope=(v,fn,all=true)=>choose('筛选工作区',fn,[...(all?[['all','全部品牌与项目']]:[]),...scopeList().map(w=>[w.id,w.name])],v)
  function headbar(){
-  const data={18:['运营日历','跨品牌查看生成和发布安排 · 北京时间'],19:['账号管理','按工作区分配发布账号与授权期限'],20:['获客看板','按推广目标比较作品、渠道和投入']}[page]
-  return row('<div><h1>'+data[0]+'</h1>'+sub(data[1])+'</div>','<div class="oxActions">'+(!signed()?btn('管理员登录','loginInline()','lock-keyhole'):'')+(page===19?button('添加账号','editAccount()','plus','primary'):page===20?btn('发布复盘','go(11)','chart-column','outline')+btn('流量增长','Growth.open()','trending-up','primary'):btn('账号管理','go(19)','contact-round','outline')+btn('设置计划','go(13)','sliders-horizontal','primary'))+'</div>')
+  const data={18:['发布日历','查看各品牌的制作和发布安排 · 北京时间'],19:['账号管理','按工作区分配发布账号与授权期限'],20:['获客看板','按推广目标比较作品、渠道和投入']}[page]
+  return row('<div><h1>'+data[0]+'</h1>'+sub(data[1])+'</div>','<div class="oxActions">'+(page===19?button('添加账号','editAccount()','plus','primary'):page===20?btn('登记效果','go(11)','chart-column','outline'):btn('设置计划','go(13)','sliders-horizontal','primary'))+'</div>')
  }
  function screen(){reset();return '<div class="ox">'+headbar()+'<div id="oxBody"></div></div>'}
  async function prepare(){
@@ -265,32 +265,20 @@ const Ops=(()=>{
  function summary(){
   const w=current(),m=metrics([w],7,P.purpose())
   const useSite=w.main&&signed()&&ga.from
-  const head=useSite?'官网获客 · 一休冥想':'获客概览 · 近 7 天'
-  const nums=useSite?[['访客',fmt(ga.users),'users'],['访问会话',fmt(ga.sessions),'globe'],['开始播放人数',fmt(ga.listeners),'headphones'],['有效收听人数',fmt(ga.qualified),'ear'],['下载入口点击',fmt(ga.downloads),'download']]:m.nums
   const events=timeline(mid(),mid()+D).filter(e=>e.w.a===B)
   const next=events.find(e=>e.time>=Date.now()&&!['blocked','blockedTarget','cancelled','expired'].includes(e.state))
   const attention=events.filter(e=>['blocked','uncertain','blockedTarget'].includes(e.state)).length
   const count=(w.a.jobs||[]).filter(j=>j.s===1).length
-  const best=m.lines.filter(x=>x.wins>0).sort((a,b)=>b.wins-a.wins)[0]
   const watchAccount=w.main&&original.accountCheck&&Object.values(original.accountCheck.channels||{}).includes('login')
-  const primary=watchAccount?'有账号需要登录':attention?attention+' 项发布需核对':count?count+' 份内容待审核':'查看发布账号'
-  const metricNote=useSite?'GA4 · '+ga.from+' 至 '+ga.to+(ga.partial?' · 部分数据':''):m.lines.length?'作品回填 · '+m.from+' 至 '+m.to:signed()?'暂无回填 · 缺失显示 —':'访客预览 · 暂无回填'
-  return box(row('<div>'+h(head)+sub(metricNote)+'</div>','<div class="oxActions">'+(!signed()?btn('登录看实绩','loginInline()','lock-keyhole','bare'):'')+btn('获客看板','go(20)','arrow-up-right','bare')+'</div>')+tiles(nums)+
-    '<div class="oxBrief">'+[
-     ['calendar-clock','今日安排',next?when(next.time)+' · '+next.name:'查看运营日历',18],
-     ['clipboard-check','待处理',primary,watchAccount?19:attention?13:count?3:19],
-     ['trending-up',best?'本周高转化':'增长建议',best?best.title+' · '+best.wins+' 次':m.lines.length?'回填 '+P.purpose()+' 数据':'设置渠道追踪链接',best?20:m.lines.length?11:14]
-    ].map(([i,title,text,dest])=>'<button type="button" onclick="'+(dest===14?'Growth.open(3)':dest===3?'openFilter(1)':'go('+dest+')')+'">'+icon(i)+'<span>'+sub(title)+'<b>'+esc(text)+'</b></span>'+icon('chevron-right')+'</button>').join('')+'</div>','oxSummary')
+  const action=(glyph,label,detail,fn)=>'<button class="todayLine" onclick="'+fn+'">'+icon(glyph)+'<span>'+label+'</span><b>'+esc(detail)+'</b>'+icon('chevron-right')+'</button>'
+  const plan=watchAccount?action('contact-round','发布账号','需要登录','go(19)'):attention?action('circle-alert','发布异常',attention+' 项待核对','go(13)'):action('calendar-days','发布日历',next?when(next.time)+' '+next.name:'查看安排','go(18)')
+  const effect=useSite?'官网访客 '+fmt(ga.users)+' 人':m.lines.length?'近 7 天 · '+m.lines.length+' 条记录':signed()?'查看数据':'登录查看'
+  return '<div class="row"><h2>今日工作</h2>'+btn('自动化设置','go(13)','settings-2')+'</div>'+
+   action('clipboard-check','审核稿件',count?count+' 份待审核':'查看稿件',count?'openFilter(1)':'go(3)')+plan+
+   action('chart-no-axes-combined','推广效果',effect,!signed()&&!m.lines.length?'loginInline()':'go(20)')
  }
  function home(){
   reset();selected=current().id;goal=P.purpose();period='all';days=7;filter='all';type='all';network='all';start=mid();focus=start;count=7
-  const hero=$('.hero')
-  if(!hero)return
-  hero.classList.add('oxHero')
-  if(!B.campaigns?.length)hero.querySelector('p').textContent=T.day(Date.now())+'　·　周'+T.weekdays[new Date(Date.now()+28800000).getUTCDay()]+'　·　当前目标　'+P.purpose()
-  hero.insertAdjacentHTML('afterend','<div class="ox" id="oxBody"></div>')
-  const jump=$('.growthJump')
-  if(jump&&$('.workflowRow'))$('.workflowRow').after(jump)
   mount()
  }
  async function links(id){

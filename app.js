@@ -432,38 +432,12 @@ async function api(path,data) {
 }
 function mountPortal(){
   const admin=XS.session.admin;
-  if(page===0)growthHome();
   if(page===17)Manager.mount();
   const header=document.querySelector('header');
   const group=header.querySelector('.flex:last-child');
-  group.innerHTML='<button class="spaceMode" onclick="go(9)" title="查看保存方式">'+icon(admin?'cloud-check':'monitor')+'<span>'+(admin?'管理员 · 云端保存':'访客体验 · 本机保存')+'</span></button>'+
-    btn('成品库','go(12)','gallery-horizontal-end','spaceLink')+
-    btn('管理后台','go(17)','settings-2','spaceLink dark')+
-    (admin?'<button aria-label="退出登录" title="退出登录" onclick="XS.leave()">'+icon('log-out')+'</button>':'');
+  group.innerHTML='<button class="spaceMode" onclick="go(9)" title="查看保存方式">'+icon(admin?'cloud-check':'monitor')+'<span>'+(admin?'云端保存':'访客 · 本机保存')+'</span></button>'+
+    (admin?btn('管理后台','go(17)','shield-check','spaceLink')+btn('退出','XS.leave()','log-out','spaceLink'):btn('登录','loginInline()','user-round','spaceLink'));
   header.querySelector('.mobile').setAttribute('aria-label','打开工作台菜单');
-  const aside=document.querySelector('aside');
-  aside.querySelector('.logo').innerHTML='<img width="39" height="39" src="mark.svg" alt=""><div>溪山文化<small>XISHAN STUDIO</small></div>';
-  aside.querySelector('.grow').insertAdjacentHTML('beforebegin',btn('管理后台','go(17)','shield-check','manageSide'+(page===17?' on':'')));
-  if(page===0&&!Portfolio.daily())(document.querySelector('.workstrip')||document.querySelector('.hero'))?.insertAdjacentHTML('afterend',Schedules.home());
-  if(page===0&&Portfolio.daily()){
-    const videos=XS.session.lib.videoArchive.filter(v=>!v.hidden), art=XS.session.lib.dailyArtwork.filter(v=>!v.hidden);
-    const title=document.querySelector('.hero h1');
-    if(!B.campaigns?.length){
-      title.textContent=B.name+' · 内容工作台';
-      document.querySelector('.hero p').textContent='从品牌资料开始，策划图文、撰写脚本，送审每一份内容。';
-      document.querySelector('.hero small').textContent=admin?'溪山文化　/　管理员工作区':'溪山文化　/　访客体验 · 仅在本机保存';
-    }
-    document.querySelector('.workstrip').insertAdjacentHTML('afterend',Schedules.home());
-    const slot=document.querySelector('.dailyCount');
-    if(admin&&Schedules.legacy('image'))XS.request('yixiu').then(({today,rows,accountCheck})=>{
-      const row=rows[0];
-      if(!row||!slot.isConnected)return;
-      const channels=Object.values(row.channels),count=s=>channels.filter(x=>x.status===s).length;
-      slot.innerHTML='<span>发布状态 '+icon('arrow-down-right')+'</span><small>'+esc(row.day.slice(5))+' · 已发布 '+count('published_verified')+'/4'+(count('blocked')?' · 受阻 '+count('blocked'):'')+'</small>';
-      if(accountCheck?.channels.instagram==='login')slot.querySelector('small').textContent='Instagram 待登录';
-      lucide.createIcons();
-    }).catch(()=>{slot.querySelector('small').textContent='状态暂未读取'});
-  }
   if(page===0){Ops.home();Latest.mount()}
   lucide.createIcons();
 }
@@ -548,30 +522,7 @@ function go(p, pane = "daily") {
   cat = -1;
   filter = "";
   $("aside").classList.remove("show");
-  $("aside").innerHTML =
-    '<div class="logo">' +
-    icon("mountain-snow") +
-    "<div>溪山文化<small>XISHAN CULTURE</small></div></div>" +
-    [0,20,18,15,14,16,10,3,12,13,11,1,2,4,5,6,19,7,8,9]
-      .map(
-        (i) =>
-          (({
-            1: "<label>单篇创作</label>",
-            4: "<label>品牌资产</label>",
-            19: "<label>运营管理</label>",
-          })[i] || "") +
-          btn(nav[i], "go(" + i + ")", icons[i], page === i ? "on" : ""),
-      )
-      .join("") +
-    '<div class="grow"></div><div class="wallet"><div class="row">可用积分 ' +
-    icon("coins") +
-    '</div><div class="row"><strong>' +
-    (B.base + B.paid) +
-    "</strong>" +
-    btn("充值", "go(7)", "plus") +
-    "</div><small>" +
-    plans[B.plan] +
-    " · 体验积分</small></div>";
+  $("aside").innerHTML = studioMenu();
   $("header").innerHTML =
     '<div class="flex">' +
     btn(
@@ -725,16 +676,9 @@ function render() {
         : page === 11
           ? reviewPage()
           : page === 0
-            ? home()
+            ? ownerHome()
             : page < 3
-              ? head(
-                  nav[page],
-                  page === 1
-                    ? "选择发布形式，生成文案与配图规划。"
-                    : "选择视频类型，准备素材，生成脚本和分镜。",
-                ) +
-                cards(page === 1 ? [0, 1, 2, 3] : [4, 5, 6, 7]) +
-                mediaInfo()
+              ? createMenu(page)
               : page === 3
                 ? head(nav[page], "编辑、审核和导出文稿与分镜") +
                   '<div class="tabs">' +
@@ -763,7 +707,8 @@ function render() {
   if(page===13)startInlineDaily();
   if(page===14)mountGrowth();
   if(page===12&&Portfolio.daily()) Shelf.mount();else if(page===12)loadPreviews();
-  Portfolio.panel();
+  if(page!==0)Portfolio.panel();
+  workSection();
   Portfolio.menu();
   landscape();
   lucide.createIcons();
@@ -962,7 +907,7 @@ function create(k) {
       "　｜　" +
       shots[k].join(" → ") +
       "</p>" +
-      field("title", "选题或商品名称", "", "text", true) +
+      field("title", "想推广什么？", "", "text", true) +
       field(
         "brief",
         [
@@ -979,7 +924,6 @@ function create(k) {
         "area",
         true,
       ) +
-      field("cta", "行动引导", "了解更多，请私信咨询") +
       (vid
         ? '<div class="grid two">' +
           field("duration", "目标时长（秒）", "15", ["15", "30", "60"]) +
@@ -994,13 +938,13 @@ function create(k) {
         : k === 5
           ? check("face", "已取得肖像与声音的相应用途授权")
           : "") +
-      '<details open><summary>勾选引用资料 · 只显示已确认且未过期的条目</summary><div style="max-height:145px;overflow:auto">' +
+      '<details class="writingOptions"><summary>更多选项 · 引用资料和行动引导</summary>' + field("cta","希望读者下一步做什么","了解更多，请私信咨询") + '<p>可引用已确认且未过期的资料</p><div style="max-height:145px;overflow:auto">' +
       (eligible || "暂无可选资料") +
-      "</div></details><br>" +
+      "</div>" +
       Portfolio.selector() + field("model", "文案与脚本引擎", "", ["本地模板（免费）", ...models]) +
       "<small>API 草稿 " +
       rates[k] +
-      " 积分。只发送选题、要求和选中条目的正文，请先去除个人信息。人类图仅通过已确认的表达底色参与。</small>",
+      " 积分。只发送选题、要求和选中条目的正文，请先去除个人信息。人类图仅通过已确认的表达底色参与。</small></details>",
     async (d) => {
       await renew();
       const remote = d.model !== "本地模板（免费）",
@@ -1114,6 +1058,8 @@ function create(k) {
     },
     vid ? "生成脚本与分镜" : "生成图文草稿",
   );
+  dlg.querySelector("[name=title]").placeholder=B.name;
+  dlg.querySelector("[name=brief]").placeholder="写给谁看？最想让对方记住哪一点？";
   if (vid) {
     const s = dlg.querySelector("[name=duration]");
     s.onchange = () =>
@@ -1411,3 +1357,38 @@ window.addEventListener("hashchange", () => {
   const p = Number(raw);
   if (nav[p] && (p !== page || (p === 12 && galleryPane !== pane))) go(p,pane);
 });
+
+// All existing route IDs remain valid, including saved links to hidden tool groups.
+function studioMenu(){
+ const link=(id,label=nav[id],glyph=icons[id],selected=page===id)=>btn(label,'go('+id+')',glyph,selected?'on':'')
+ const group=(title,glyph,ids)=>'<details class="navFold" '+(ids.includes(page)?'open':'')+'><summary>'+icon(glyph)+title+icon('chevron-down')+'</summary>'+ids.map(i=>link(i)).join('')+'</details>'
+ return '<div class="logo"><img width="39" height="39" src="mark.svg" alt=""><div>溪山文化<small>XISHAN STUDIO</small></div></div>'+
+ '<nav aria-label="工作台导航" class="studioNav">'+link(0,'首页','house')+link(1,'做内容','square-pen',[1,2,3,10].includes(page))+link(12)+link(18,'看发布','calendar-days',[18,11,13,19].includes(page))+link(20,'看效果','chart-no-axes-combined',[20,14].includes(page))+
+ '<hr>'+link(15)+group('资料与素材','folder-open',[16,5,4,6])+'</nav><div class="grow"></div>'+
+ '<div class="studioNav">'+group('设置与管理','settings-2',[7,8,9,17])+'</div>'
+}
+function workTabs(groups){
+ return '<div class="workTabs">'+groups.map(([i,title])=>btn(title,'go('+i+')','',page===i?'on':'')).join('')+'</div>'
+}
+function workSection(){
+ const tabs=[[[1,'图文'],[2,'视频'],[10,'批量企划'],[3,'我的稿件']],[[18,'发布日历'],[13,'每日自动化'],[19,'账号管理'],[11,'发布复盘']],[[20,'获客看板'],[14,'流量增长']]]
+ const links=tabs.find(list=>list.some(([id])=>id===page))
+ if(!links)return
+ const el=$('section')
+ el.insertAdjacentHTML('afterbegin',workTabs(links))
+}
+function ownerHome(){
+ const date=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'}).format(new Date()).replace("星期"," · 星期")
+ const basic=!Portfolio.daily()&&!Portfolio.items().length
+ const recent=B.jobs.slice(0,3)
+ const tasks=recent.map((j,i)=>'<button class="draftLine" onclick="edit('+i+')">'+icon(j.k>3||j.creative?'video':'image')+'<span>'+esc(j.title)+'</span>'+jobTag(j)+icon('chevron-right')+'</button>').join('')
+ return '<div class="hero ownerHero"><canvas></canvas><small>'+esc(date)+'</small><h1>'+esc(B.name)+'</h1><p>'+(basic?'添加产品资料，开始第一次推广。':'今天想做什么内容？')+'</p><div class="flex">'+
+ btn('写图文','go(1)','image','primary')+btn('做视频','go(2)','video','outline')+'</div></div>'+
+ '<div class="deskGrid"><div id="oxBody" class="todayList"></div><div class="todayList"><div class="row"><h2>最近稿件</h2>'+btn('全部稿件','go(3)','arrow-up-right')+'</div>'+
+ (tasks||'<div class="startHere"><p>写好第一篇内容，就能在这里继续编辑。</p>'+btn('添加推广物料','go(16)','plus','outline')+'</div>')+'</div></div>'
+}
+function createMenu(k){
+ return '<div class="createMenu"><h1>'+(k===1?'想写哪种图文？':'想做哪种视频？')+'</h1><p>'+(k===1?'选一种形式，填入主题和卖点，生成第一版文案。':'选一种形式，写下想展示的内容，生成脚本和分镜。')+'</p>'+
+ cards(k===1?[0,1,2,3]:[4,5,6,7])+
+ '<details class="creationHelp"><summary>素材与生成说明</summary>'+mediaInfo()+'</details></div>'
+}
