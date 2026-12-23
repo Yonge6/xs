@@ -1138,7 +1138,7 @@ function gallery() {
   }
   if (!a.length)
     return (
-      html + (typeof FirstRun!=='undefined'?'<div class="box empty"><h2>从第一份作品开始</h2><p>填写标题和卖点，即可生成可下载的海报或短片。</p>'+btn('做海报','FirstRun.open(false)','image','primary')+btn('做短片','FirstRun.open(true)','video','outline')+'</div>':
+      html + (typeof FirstRun!=='undefined'?'<div class="box empty"><h2>从第一份作品开始</h2><p>用 ChatGPT 出图，或用 Gemini 制作创意短片。</p>'+btn('做海报','FirstRun.open(false)','image','primary')+btn('做短片','FirstRun.open(true)','video','outline')+'</div>':
       '<div class="box empty"><h2>还没有上传成品</h2><p>在内容管理中打开稿件，添加成品附件后保存。推广中的素材请在推广物料中管理。</p>' +
       btn("选择稿件", "go(3)", "folder", "primary") +
       "</div>")

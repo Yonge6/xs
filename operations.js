@@ -109,7 +109,7 @@ const Ops=(()=>{
      for(const [platformCode,v] of Object.entries(channels||{})){
       const t={platform:platformCode,account:v.account,due:d+1230*60000}
       fixed.push(t)
-      push({...t,w,kind:'post',time:t.due,state:daily?v.status:'legacy',source:k,name:platform(t),note:daily&&v.reason==='login'?'需要登录':''})
+      push({...t,w,kind:'post',time:t.due,state:daily?v.status:'legacy',source:v.format||k,name:platform(t),note:daily&&v.reason==='login'?'需要登录':daily&&v.status==='published_verified'?(v.format==='video'?'Gemini 短片':'图文')+' · '+(v.checked?'核验 '+when(Date.parse(v.checked)):'已发布'):''})
      }
     }
    }
@@ -247,6 +247,29 @@ const Ops=(()=>{
   const sorted=[...groups].sort((a,b)=>b[1]-a[1]).slice(0,6),max=sorted[0]?.[1]||1
   return sorted.map(([name,n])=>'<div class="oxBar"><div><span>'+esc(name)+'</span><b>'+fmt(n)+'</b></div><div><i style="width:'+Math.max(0,n*100/max)+'%"></i></div></div>').join('')||sub('尚无可比较的转化记录。')
  }
+ function socialReport(){
+  if(!signed()||!original.rows)return ''
+  const from=T.day(mid()-(days-1)*D)
+  const posts=new Map((original.social||[]).map(v=>[v.url,v]))
+  for(const row of original.rows)for(const [platform,ch] of Object.entries(row.channels||{})){
+   if(ch.status!=='published_verified'||!ch.url||posts.has(ch.url))continue
+   posts.set(ch.url,{...ch,platform,day:row.day,id:row.id,title:ch.title||row.title})
+  }
+  const list=[...posts.values()].filter(x=>x.day>=from).sort((a,b)=>b.day.localeCompare(a.day))
+  if(!list.length)return ''
+  const lines=list.map(x=>{
+   const tag=x.id+'_'+x.platform,hits=original.siteDays?.[x.day]?.matched?.[tag]??ga.social?.[tag]
+   const label=x.format==='video'?'短片':'图文'
+   const stats=[['观看',x.views],['展示',x.impressions],['点赞',x.likes],['评论',x.comments],['回应',x.reactions],['收藏',x.saves],['点击',x.clicks]].filter(([,n])=>Number.isFinite(n)).map(([s,n])=>s+' '+fmt(n)).join(' · ')
+   return '<tr><td><a target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+esc(T.platforms[x.platform]||x.platform)+' ↗</a>'+sub(x.day+' · '+label)+'</td><td>'+esc(x.title.replace(/ *[|] *Yixiu$/i,''))+'</td><td>'+esc(stats||'等待读数')+sub(x.observed?'采集于 '+T.clock(Date.parse(x.observed)):'已核验公开')+'</td><td>'+fmt(hits)+'</td></tr>'
+  }).join('')
+  const today=original.siteDays?.[T.day(Date.now())]
+  const current=today?sub('今日官网 · '+fmt(today.users)+' 位访客，'+fmt(today.sessions)+' 次会话 · GA4 '+T.clock(Date.parse(today.checked)).slice(11)+' 读取。全站数据，未归因的访问不算作推广效果。'):''
+  return box(row(h('一休冥想 · 平台实绩'),btn('刷新回执','Ops.update()','refresh-cw','outline'))+
+   current+sub('按发布日期筛选 · '+list.length+' 条公开作品。平台显示最近采集的累计读数，独立于下方手工复盘。')+
+   '<div class="oxScroll"><table><thead><tr><th>平台 / 发布日</th><th>作品</th><th>平台数据</th><th>官网会话</th></tr></thead><tbody>'+lines+'</tbody></table></div>'+
+   sub((ga.from?'官网会话按 GA4 发布日追踪参数匹配，未匹配时查落地链接，后者统计期 '+ga.from+' 至 '+ga.to+'。':'')+'未返回的指标用 — 表示，不能据此推算下载或成交。'))
+ }
  function siteReport(){
   if(!signed()||!ga.from)return ''
   return box(row(h('一休冥想 · 官网实绩'),sub('GA4 · '+ga.from+' 至 '+ga.to+(ga.partial?' · 部分数据':'')))+
@@ -258,10 +281,10 @@ const Ops=(()=>{
   const m=metrics(ws,days,goal,period)
   const filters='<div class="oxActions">'+pickScope(selected,'boardScope')+choose('推广目标','goal',goals.map(g=>[g,g]),goal)+choose('统计周期','days',[[7,'近 7 天'],[30,'近 30 天'],[90,'近 90 天']],days)+choose('观察窗口','period',['全部窗口','24 小时','72 小时','7 天','30 天'].map((g,i)=>[i?g:'all',g]),period)+'</div>'
   const measured=m.lines.filter(x=>x.wins!==null)
-  const top=box(row(h('作品表现'),sub(m.from+' 至 '+m.to+' · 按发布日期'))+tiles(m.nums)+sub('已回填 '+measured.length+' / '+m.lines.length+' 条发布记录。缺失显示 —。点击转化率和单次成本只计算对应两项都有数据的记录。'+(period==='all'?'含不同观察时长，可切换为同一窗口比较。':'')))
+  const top=box(row(h(signed()&&ws.some(w=>w.main)?'手工登记与转化':'作品表现'),sub(m.from+' 至 '+m.to+' · 按发布日期'))+tiles(m.nums)+sub('已回填 '+measured.length+' / '+m.lines.length+' 条发布记录。缺失显示 —。点击转化率和单次成本只计算对应两项都有数据的记录。'+(period==='all'?'含不同观察时长，可切换为同一窗口比较。':'')))
   const action=selected==='all'?current().id:selected
   const table=m.lines.length?'<div class="oxScroll"><table><thead><tr>'+['作品 / 发布日','渠道','曝光','点击',esc(goal),'成本（元）','观察窗口'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+m.lines.sort((a,b)=>(b.wins??-1)-(a.wins??-1)).map(x=>'<tr><td>'+(x.w.a===B&&x.job>=0?btn(esc(x.title)+' · '+(x.period==='待回填'?'填效果':'更新'),'logResult('+x.job+')','pencil','bare'):esc(x.title))+sub(x.w.name+' · '+x.day)+'</td><td>'+esc(x.platform)+'</td><td>'+fmt(x.views)+'</td><td>'+fmt(x.clicks)+'</td><td>'+fmt(x.wins)+'</td><td>'+fmt(x.spend)+'</td><td>'+esc(x.period)+'</td></tr>').join('')+'</tbody></table></div>':empty('这个周期还没有对应的发布记录。请在发布复盘登记作品和效果。')
-  return filters+top+(ws.some(w=>w.main)?siteReport():'')+
+  return filters+(ws.some(w=>w.main)?socialReport()+siteReport():'')+top+
     (measured.length?'<div class="oxPair">'+box(h('渠道转化排行')+chart(m.lines,x=>x.platform))+box(h('高转化内容')+chart(m.lines,x=>x.w.name+' · '+x.title))+'</div>':'')+
     box(row(h('作品明细'),button('登记与回填','open(\''+action+'\',11)','pencil-line'))+table)+
     box(row(h('渠道追踪链接'),button('管理追踪链接','links(\''+action+'\')','link'))+sub('单列所选日期内完整覆盖的回填周期，不与作品数据相加。')+
@@ -278,7 +301,8 @@ const Ops=(()=>{
   const watchAccount=w.main&&original.accountCheck&&Object.values(original.accountCheck.channels||{}).includes('login')
   const action=(glyph,label,detail,fn)=>'<button class="todayLine" onclick="'+fn+'">'+icon(glyph)+'<span>'+label+'</span><b>'+esc(detail)+'</b>'+icon('chevron-right')+'</button>'
   const plan=watchAccount?action('contact-round','发布账号','需要登录','go(19)'):attention?action('circle-alert','发布异常',attention+' 项待核对','go(13)'):action('calendar-days','发布日历',next?when(next.time)+' '+next.name:'查看安排','go(18)')
-  const effect=useSite?'官网访客 '+fmt(ga.users)+' 人':m.lines.length?m.lines.some(x=>x.wins!==null)?'7 天 · '+P.purpose()+' '+fmt(sum(m.lines,'wins')):m.lines.length+' 条待回填':'查看数据'
+  const delivered=w.main&&original.rows?.find(r=>r.day===T.day(Date.now()))
+  const effect=delivered?'今日 '+Object.values(delivered.channels).filter(x=>x.status==='published_verified').length+'/4 已公开':useSite?'官网访客 '+fmt(ga.users)+' 人':m.lines.length?m.lines.some(x=>x.wins!==null)?'7 天 · '+P.purpose()+' '+fmt(sum(m.lines,'wins')):m.lines.length+' 条待回填':'查看数据'
   return '<div class="row"><h2>今日工作</h2>'+btn('自动化设置','go(13)','settings-2')+'</div>'+
    action('clipboard-check','审核稿件',count?count+' 份待审核':'查看稿件',count?'openFilter(1)':'go(3)')+plan+
    action('chart-no-axes-combined','推广效果',effect,'go(20)')

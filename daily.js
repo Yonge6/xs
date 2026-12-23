@@ -51,7 +51,7 @@ function createDaily(root, options){
          const ch=row.channels[key];
          const info=notes[ch.reason]||({asset_ready:'等待平台操作',scheduled_verified:'已核实定时任务',published_verified:'已核实公开链接',draft_saved_verified:'草稿已回读'})[ch.status]||'尚无可核验结果';
          return `<div class="network"><div><strong>${name}</strong><small>@${esc(ch.account)}</small></div>
-          <div class="slot"><small>计划时间</small>${clock(ch.planned,true)}</div>
+          <div class="slot"><small>${ch.url&&ch.checked?(ch.format==="video"?"短片":"图文")+" · 已核验":"计划时间"}</small>${clock(ch.url&&ch.checked?ch.checked:ch.planned,true)}</div>
           <div class="networkResult"><span class="flag ${esc(ch.status)}">${labels[ch.status]||'待核验'}</span>${ch.url?'<a rel="noopener noreferrer" target="_blank" href="'+esc(ch.url)+'">查看原帖 '+icon('external-link')+'</a>':'<small>'+esc(info)+'</small>'}</div>
           <button class="link" data-network="${key}">文案${icon('chevron-right')}</button></div>`;
        }).join('')}

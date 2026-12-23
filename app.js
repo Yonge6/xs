@@ -446,7 +446,7 @@ function settings(){
   return head('工作区设置',admin?'管理账号 · 云端保存':'访客体验 · 本机保存')+
     '<div class="box"><h2>'+(admin?'管理员工作区':'体验工作区')+'</h2><p>'+
     (admin?'已保存的品牌、稿件和附件仅供登录后访问。开启审核后发布的计划会在审核通过且到达发布时间后执行。可在管理后台调整公开成品库。':'访客的资料和稿件只保存在当前浏览器，与管理员资料分开。请勿录入敏感信息。登录后使用独立云端工作区，不会自动导入访客稿件。')+
-    '</p><p class="muted">当前可用模板创作、审核和手工复盘。积分为模拟额度，未接入支付、自动投放和付费生成。</p><div class="flex">'+btn(admin?'管理后台':'管理员登录',admin?'go(17)':'loginInline()','shield-check','spaceLink dark')+
+    '</p><p class="muted">ChatGPT 出图，Gemini 出视频。管理员可提交制作任务，访客可查看公开作品。</p><div class="flex">'+btn(admin?'管理后台':'管理员登录',admin?'go(17)':'loginInline()','shield-check','spaceLink dark')+
     (admin?btn('退出登录','XS.leave()','log-out'):btn('重置体验数据','XS.reset()','rotate-ccw'))+'</div></div>';
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('aside').classList.remove('show')});
@@ -941,13 +941,13 @@ function create(k) {
       '<details class="writingOptions"><summary>更多选项 · 引用资料和行动引导</summary>' + field("cta","希望读者下一步做什么","了解更多，请私信咨询") + '<p>可引用已确认且未过期的资料</p><div style="max-height:145px;overflow:auto">' +
       (eligible || "暂无可选资料") +
       "</div>" +
-      Portfolio.selector() + field("model", "文案与脚本引擎", "", ["本地模板（免费）", ...models]) +
+      Portfolio.selector() + field("model", "文案与脚本引擎", "", ["保存创作需求", ...models]) +
       "<small>API 草稿 " +
       rates[k] +
       " 积分。只发送选题、要求和选中条目的正文，请先去除个人信息。人类图仅通过已确认的表达底色参与。</small></details>",
     async (d) => {
       await renew();
-      const remote = d.model !== "本地模板（免费）",
+      const remote = d.model !== "保存创作需求",
         price = remote ? rates[k] : 0;
       if (price > B.base + B.paid) throw Error("积分不足");
       const records = B.items.filter((r, i) => d["r" + i]);
@@ -978,39 +978,8 @@ function create(k) {
       ]
         .filter(Boolean)
         .join("\n");
-      let text =
-          types[k] +
-          " ｜ " +
-          d.title +
-          "\n" +
-          (d.mode || "") +
-          "\n" +
-          (vid ? d.duration + "秒 · " + d.ratio + "\n" : "") +
-          shots[k]
-            .map((s, i) => {
-              let start = (x) =>
-                k === 4 && x > 0
-                  ? Math.round(3 + ((d.duration - 3) * (x - 1)) / 3)
-                  : Math.round((d.duration * x) / 4);
-              return (
-                "\n" +
-                (vid ? start(i) + "–" + start(i + 1) + "s  " : "") +
-                s +
-                "\n" +
-                (i === shots[k].length - 1
-                  ? d.cta
-                  : i === 0
-                    ? d.title + " · " + d.brief
-                    : records[i - 1]
-                      ? records[i - 1].v.slice(0, 200) + " [" + i + "]"
-                      : "待补充经核实的素材") +
-                "\n" +
-                (vid ? "画面 / 字幕：" : "配图：") +
-                s
-              );
-            })
-            .join("\n"),
-        model = "本地模板";
+      let text = [d.title,d.brief,d.cta].filter(Boolean).join("\n\n"), model="创作需求";
+
       if (remote) {
         if (
           !confirm(
@@ -1056,7 +1025,7 @@ function create(k) {
       page = 3;
       setTimeout(() => edit(0), 0);
     },
-    vid ? "生成脚本与分镜" : "生成图文草稿",
+    "保存需求",
   );
   FirstRun.prefill(dlg.querySelector("form"));dlg.querySelector("[name=title]").placeholder=B.name;
   dlg.querySelector("[name=brief]").placeholder="写给谁看？最想让对方记住哪一点？";
@@ -1212,7 +1181,7 @@ function wallet() {
           "</div>",
       )
       .join("") +
-    '</div><p class="notice">模板免费。API 草稿成功后扣分。异步任务受理后预留额度，失败返还有效积分。整片仅估算。正式支付需接入商户和服务端账本。</p>' +
+    '</div><p class="notice">记录需求免费。API 草稿成功后扣分。异步任务受理后预留额度，失败返还有效积分。整片仅估算。正式支付需接入商户和服务端账本。</p>' +
     btn("切换体验套餐", "businessView=1;go(8)", "arrow-right") +
     "<h2>积分流水</h2>" +
     table(
@@ -1390,146 +1359,11 @@ function ownerHome(){
  (tasks||'<div class="startHere"><p>写好第一篇内容，就能在这里继续编辑。</p>'+btn('添加推广物料','go(16)','plus','outline')+'</div>')+'</div></div>'
 }
 function createMenu(k){
- return '<div class="createMenu"><h1>'+(k===1?'想写哪种图文？':'想做哪种视频？')+'</h1><p>'+(k===1?'可以直接生成海报，也可以先写一篇文案。':'可以直接制作短片，也可以先写视频脚本。')+'</p>'+
- '<div class="pressStart"><div><b>'+(k===1?'直接做成海报':'直接做成竖屏短片')+'</b><small>使用品牌资料和模板，可下载 '+(k===1?'PNG 图片':'8 秒无声 MP4')+'</small></div>'+btn(k===1?'做海报':'做短片','FirstRun.open('+(k===2)+')',k===1?'image':'video','primary')+'</div><h2>'+(k===1?'先写文案':'先写脚本')+'</h2>'+
+ return '<div class="createMenu"><h1>'+(k===1?'想写哪种图文？':'想做哪种视频？')+'</h1><p>'+(k===1?'用 ChatGPT 制作海报，或先整理文案。':'用 Gemini 制作短片，或先整理脚本。')+'</p>'+
+ '<div class="pressStart"><div><b>'+(k===1?'ChatGPT 出图':'Gemini 出视频')+'</b><small>'+(k===1?'使用已授权的品牌资料，按项目设置加标':'英文旁白 · 中英字幕 · 竖屏 MP4')+'</small></div>'+btn(k===1?'做海报':'做短片','FirstRun.open('+(k===2)+')',k===1?'image':'video','primary')+'</div><h2>'+(k===1?'整理图文需求':'整理视频需求')+'</h2>'+
  cards(k===1?[0,1,2,3]:[4,5,6,7])+
  '<details class="creationHelp"><summary>素材与生成说明</summary>'+mediaInfo()+'</details></div>'
 }
-
-// Shared compositor for live preview, downloadable PNG and browser-encoded MP4.
-const PressArt=(()=>{
- const palettes=[
-  ['山色','#f8f6e7','#dae6d3','#132f2b','#204b42','#db703c'],
-  ['晚霞','#fff3dc','#f5c9a6','#522e27','#803e3c','#e16332'],
-  ['海风','#f4f5ed','#bdddec','#13304a','#1d4e73','#ed9952']
- ]
- const clamp=t=>Math.min(1,Math.max(0,t))
- const smooth=t=>clamp(t)**2*(3-2*clamp(t))
- function textLines(c,s,width,size,weight,family){
-  c.font=weight+' '+size+'px '+family
-  const out=[]
-  let line=''
-  for(const char of s.trim().replace(/\s+/g,' ')){
-   if(line&&c.measureText(line+char).width>width){out.push(line);line=''}
-   line+=char
-  }
-  if(line)out.push(line)
-  return out
- }
- function paint(canvas,info,t=8){
-  const {video,brand,title,desc,cta,photo,logo,rule}=info
-  const [,paper,sky,ink,green,red]=palettes[info.color]
-  const w=canvas.width,h=canvas.height,c=canvas.getContext('2d',{alpha:false}),H=h*1080/w
-  const serif='"Songti SC",STSong,"Noto Serif CJK SC",serif',sans='"PingFang SC","Microsoft YaHei",sans-serif'
-  c.save();try{c.scale(w/1080,w/1080)
-  const skyFill=c.createLinearGradient(0,0,0,H)
-  skyFill.addColorStop(0,paper);skyFill.addColorStop(.68,sky);skyFill.addColorStop(1,green)
-  c.fillStyle=skyFill;c.fillRect(0,0,1080,H)
-  const end=H-165
-  const rect=logo?LogoRules.box(1080,H,logo.width,logo.height,rule.style):null
-  const topMark=rect&&rule.style.place<3
-  const header=topMark?Math.max(116,rect.y+rect.height+64):112
-  const footer=rect&&!topMark?Math.min(end,rect.y-83):end
-  const maxTitle=video?122:112
-  const bodyTop=header+(video?161:112)
-  function fit(text,width,limit,size,weight,font){
-   let lines
-   do{lines=textLines(c,text,width,size,weight,font);if(lines.length<=limit)break;size-=3}while(size>=24)
-   if(lines.length>limit)throw Error('文字过长，请精简后再试。')
-   return {lines,size}
-  }
-  function block(text,base,width,limit,size,weight,font,step,delay){
-   const l=fit(text,width,limit,size,weight,font)
-   c.save()
-   l.lines.forEach((line,i)=>{
-    const a=video?smooth((t-delay-i*.16)/.9):1
-    c.globalAlpha=.52+.48*a
-    c.fillText(line,82,base+i*l.size*step+28*(1-a))
-   })
-   c.restore()
-   return base+(l.lines.length-1)*l.size*step
-  }
-  c.fillStyle=ink;c.textBaseline='middle'
-  block(brand,header,900,1,36,600,sans,1,0)
-  c.fillStyle=red;c.fillRect(84,header+50,86,5)
-  c.fillStyle=ink
-  const titleY=block(title,bodyTop+46,906,2,maxTitle,700,serif,1.17,.12)
-  const descY=block(desc,titleY+119,900,3,43,400,sans,1.52,1.02)
-  const lower=descY+80,bottom=footer-88
-  if(bottom-lower<115&&photo)throw Error('照片空间不足，请精简文字或调小 Logo。')
-  if(bottom-lower<15)throw Error('请精简文字或调小 Logo，避免相互遮挡。')
-  if(photo){
-   const height=bottom-lower
-   c.save()
-   c.beginPath();c.roundRect(80,lower,920,height,32);c.clip()
-   c.fillStyle=green;c.fillRect(80,lower,920,height)
-   const scale=Math.min(920/photo.width,height/photo.height)
-   const pw=photo.width*scale,ph=photo.height*scale
-   c.globalAlpha=.13;c.fillStyle=paper;c.fillRect(80,lower,920,height)
-   c.globalAlpha=1;c.drawImage(photo,(1080-pw)/2,lower+(height-ph)/2,pw,ph)
-   c.restore()
-  }else{
-   const span=bottom-lower
-   const radius=Math.min(118,span*.22)
-   c.fillStyle=red;c.beginPath();c.arc(790,lower+span*(.37-.12*t/8),radius,0,2*Math.PI);c.fill()
-   for(let j=0;j<5;j++){
-    c.fillStyle=green;c.globalAlpha=.17+j*.14;c.beginPath();c.moveTo(0,H)
-    for(let x=0;x<=1090;x+=3){
-     const z=x+35*j+t*(3+j*1.4)
-     const height=span*(.45+j*.143+.115*Math.sin(z*.006+j*3)+.056*Math.cos(z*.016+j)+.016*Math.sin(z*.05)+.003*Math.sin(z*4.62))
-     c.lineTo(x,lower+height)
-    }
-    c.lineTo(1090,H);c.closePath();c.fill()
-   }
-   c.globalAlpha=1
-   for(let i=0;i<4;i++){
-    const x=205+60*i+t*15,y=lower+span*.2+Math.cos(i*4+t*.8)*18
-    c.strokeStyle=ink;c.lineWidth=3
-    c.beginPath();c.moveTo(x-16,y-7);c.quadraticCurveTo(x-3,y-6,x,y+4)
-    c.quadraticCurveTo(x+4,y-5,x+17,y-7);c.stroke()
-   }
-  }
-  c.fillStyle=green;c.fillRect(0,footer-62,1080,H-footer+62)
-  c.fillStyle=paper;block(cta,footer+14,800,1,43,600,sans,1,2.2)
-  c.strokeStyle=paper;c.lineWidth=4;c.beginPath()
-  const dx=video?8*Math.sin(t*2):0;c.moveTo(916+dx,footer+12);c.lineTo(990+dx,footer+12);c.lineTo(965+dx,footer-13)
-  c.moveTo(990+dx,footer+12);c.lineTo(965+dx,footer+37);c.stroke()
-  if(rect&&(!rule.style.tail||t>=5)){
-   c.globalAlpha=rule.style.opacity/100
-   c.drawImage(logo,rect.x,rect.y,rect.width,rect.height)
-  }
-  }finally{c.restore()}
- }
- async function file(info,progress,signal){
-  const canvas=document.createElement('canvas')
-  canvas.width=1080;canvas.height=info.video?1920:1350
-  const name=info.title.replace(/[\\/:*?"<>|]/g,'-')
-  if(!info.video){
-   paint(canvas,info)
-   const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'))
-   if(!blob)throw Error('浏览器无法导出图片。')
-   return new File([blob],name+'.png',{type:'image/png'})
-  }
-  if(!window.VideoEncoder)throw Error('当前浏览器不支持视频编码，请用新版 Chrome 打开，或先制作海报。')
-  const M=await import('./mediabunny.js')
-  const output=new M.Output({target:new M.BufferTarget(),format:new M.Mp4OutputFormat()})
-  const source=new M.CanvasSource(canvas,{codec:'avc',bitrate:3800000,keyFrameInterval:2})
-  output.addVideoTrack(source,{frameRate:24})
-  try{
-   await output.start()
-   for(let n=0;n<192;n++){
-    signal.throwIfAborted()
-    paint(canvas,info,n/24)
-    await source.add(n/24,1/24)
-    if(n%6===0)progress(Math.round(100*n/192))
-   }
-   source.close()
-   await output.finalize()
-   return new File([output.target.buffer],name+'.mp4',{type:'video/mp4'})
-  }catch(e){await output.cancel().catch(()=>{});throw e}
- }
- return {paint,file,palettes}
-})()
 
 // A first promotion lives in the same workspace, asset store and results ledger as other jobs.
 const FirstRun=(()=>{
@@ -1563,7 +1397,7 @@ const FirstRun=(()=>{
   const f=dlg.querySelector('form').elements
   if(f.title.value!==j.title||f.text.value!==j.text){alert('请先保存你刚才的修改，再制作成品。');return}
   dlg.close()
-  open(video,{press:{title:j.title,desc:j.promotionBrief||seed().desc,cta:j.promotionAction,photo:j.promo?.uid},draft:j})
+  open(video,{press:{title:j.title,desc:j.model==='创作需求'?j.promotionBrief:j.text||j.promotionBrief||seed().desc,cta:j.promotionAction,photo:j.promo?.uid},draft:j})
  }
  function host(title){
   const box=document.createElement('dialog');box.className='pressBox'
@@ -1572,116 +1406,26 @@ const FirstRun=(()=>{
   box.addEventListener('close',()=>box.remove(),{once:true})
   return box
  }
- function pixels(bitmap,w,h){
-  const el=document.createElement('canvas')
-  el.width=Math.max(1,w);el.height=Math.max(1,h)
-  const ctx=el.getContext('2d',{willReadFrequently:true})
-  ctx.drawImage(bitmap,0,0,el.width,el.height)
-  return ctx.getImageData(0,0,el.width,el.height)
- }
- function marked(photo,logo,style){
-  const scale=96/Math.max(logo.width,logo.height)
-  const t=LogoRules.template(pixels(logo,Math.round(logo.width*scale),Math.round(logo.height*scale)))
-  return t&&LogoRules.probe(pixels(photo,...LogoRules.frameSize(photo.width,photo.height)),t,style)>=.72
- }
  function open(video=false,from){
-  const scope=B,initial=seed(),old=from?.press
-  const box=host(video?'制作短片':'制作海报')
-  const rule=LogoRules.policy(Portfolio.root(),B,video?'video':'image')
-  const goal=Portfolio.purpose(),photos=Portfolio.items().filter(m=>m.kind!=='品牌标识'&&img(m.file))
-  const asset=photos.find(x=>x.uid===old?.photo)
-  const title=old?.title||initial.title,desc=old?.desc||initial.desc
-  box.innerHTML='<form class="pressEditor"><div class="pressView"><canvas aria-label="成品预览"></canvas><small>'+(video?'竖屏短片 · 8 秒 · 无声 MP4':'竖版海报 · 1080 × 1350 PNG')+'</small></div>'+
-   '<div class="pressFields"><div class="row"><h2>'+(video?'制作短片':'制作海报')+'</h2>'+ '<button type="button" aria-label="关闭" class="pressX">'+icon('x')+'</button>' +'</div>'+
-   '<small>'+esc(scope.name)+'　·　模板制作，不扣积分</small>'+
-   field('headline','标题',title.slice(0,26),'text',true)+field('detail','想告诉顾客什么？',desc.slice(0,55),'area',true)+
-   field('action','希望顾客下一步做什么？',old?.cta||goalsText[goals.indexOf(goal)]||'了解更多','text',true)+
-   '<div class="pressColors">'+PressArt.palettes.map(([n,,,ink],i)=>'<label><input type="radio" name="color" value="'+i+'" '+((old?.color??0)===i?'checked':'')+'><i style="background:'+ink+'"></i>'+n+'</label>').join('')+'</div>'+
-   '<label>配图<select name="photo"><option value="">使用山水插画</option>'+photos.map(m=>'<option value="'+esc(m.uid)+'" '+(asset===m?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'<option value="upload">上传产品照片…</option></select></label>'+
-   '<div hidden data-file><input aria-label="产品照片" type="file" name="upload" accept="image/png,image/jpeg,image/webp"><small>保存后可在推广物料中复用。</small></div>'+
-   '<label class="firstAgree" data-has hidden><input type="checkbox" name="hasLogo"> 照片中已有 Logo</label>'+
-   '<small data-logo></small><div role="status" class="pressNote"></div><button class="primary" type="submit">生成并预览'+(video?'短片':'海报')+'</button></div></form>'
-  box.querySelector('.pressX').onclick=()=>box.close()
-  const form=box.querySelector('form'),f=form.elements,canvas=form.querySelector('canvas'),note=box.querySelector('.pressNote'),submit=box.querySelector('[type=submit]')
-  canvas.width=video?720:648;canvas.height=video?1280:810
-  f.headline.maxLength=26;f.detail.maxLength=55;f.action.maxLength=24
-  f.detail.placeholder='例如，周六下午来店里，亲手挑三种当季鲜花。'
-  const ctl=new AbortController()
-  let photo,logo,existing=false,pending=true,working=false,frame,rev=0,invalid=false
-  const info=()=>({brand:scope.name,video,rule,photo,logo:existing||f.hasLogo.checked?null:logo,title:f.headline.value.trim(),desc:f.detail.value.trim(),cta:f.action.value.trim(),color:+f.color.value})
-  function refresh(){
-   cancelAnimationFrame(frame)
-   const value=info()
-   const caption=form.querySelector('[data-logo]')
-   caption.textContent=existing||f.hasLogo.checked?'照片含标识，已跳过加标':rule.state==='on'?(rule.style.tail?'Logo 将在片尾出现':'自动使用当前品牌或项目的 Logo'):rule.state==='off'?'已按设置关闭 Logo':'未上传 Logo，使用品牌名称'
-   const draw=()=>{
-    canvas.getContext('2d',{alpha:false}).resetTransform()
-    try{
-     PressArt.paint(canvas,{...value,title:value.title||'填写标题',desc:value.desc||'用一句话介绍产品或服务',cta:value.cta||'了解更多'},video&&!matchMedia('(prefers-reduced-motion: reduce)').matches?(performance.now()/1000)%8:8)
-    }catch(err){note.textContent=err.message;submit.disabled=true;return}
-    if(video&&box.open&&!working&&!matchMedia('(prefers-reduced-motion: reduce)').matches)frame=requestAnimationFrame(draw)
-   }
-   if(!invalid&&!working)note.textContent=''
-   submit.disabled=invalid||working||pending
-   draw()
+  const k=video?'video':'image',scope=B,name=video?'Gemini 短片':'ChatGPT 海报'
+  const {title,desc}=seed(),prev=from?.press
+  const brief=[prev?.title||title,prev?.desc||desc,prev?.cta].filter(Boolean).join('\n')
+  if(!XS.session.admin){
+   modal(name,'<p>请登录后提交真实制作任务。访客不能使用品牌的模型账号或发布到社交平台。</p><div class="flex">'+(XS.session.online?btn('管理员登录','dlg.close();loginInline()','lock-keyhole','primary'):'')+btn('看成品','dlg.close();go(12,\''+k+'\')','images','outline')+'</div>')
+   return
   }
-  async function load(){
-   const token=++rev
-   pending=true;invalid=false;submit.disabled=true
-   const upload=f.photo.value==='upload'
-   form.querySelector('[data-file]').hidden=!upload
-   form.querySelector('[data-has]').hidden=!f.photo.value||rule.state!=='on'
-   f.upload.required=upload;f.hasLogo.checked=!!(asset&&asset.uid===f.photo.value&&old?.hasLogo)
-   photo?.close();photo=null;existing=false;cancelAnimationFrame(frame)
-   try{
-    if(rule.state==='on'&&!logo){
-     const bitmap=await createImageBitmap(await Portfolio.read(rule.file))
-     if(token!==rev){bitmap.close();return}
-     logo=bitmap
-    }
-    if(f.photo.value){
-     const blob=upload?f.upload.files[0]:await Portfolio.read(photos.find(m=>m.uid===f.photo.value).file)
-     if(blob){
-      await Portfolio.validate(blob,true)
-      const bitmap=await createImageBitmap(blob)
-      if(token!==rev){bitmap.close();return}
-      photo=bitmap
-      existing=!!(logo&&marked(photo,logo,rule.style))
-     }
-    }
-   }catch(e){if(token===rev){invalid=true;note.textContent='图片读取失败，请重新选择。'+e.message}}
-   finally{if(token===rev){pending=false;refresh()}}
-  }
-  form.oninput=e=>{if(!working&&!['photo','upload'].includes(e.target.name))refresh()}
-  f.photo.onchange=f.upload.onchange=load
-  box.oncancel=e=>{if(working)e.preventDefault()}
-  box.addEventListener('close',()=>{rev++;cancelAnimationFrame(frame);ctl.abort();photo?.close();logo?.close()},{once:true})
-  form.onsubmit=async e=>{
-   e.preventDefault()
-   if(invalid||pending||working||scope!==B)return
-   const data=info()
-   if(!data.title||!data.desc||!data.cta){note.textContent='请填写标题、卖点和行动引导。';return}
-   working=true;cancelAnimationFrame(frame)
-   const lock=v=>{for(const el of form.elements)el.disabled=v}
-   lock(true);note.textContent='正在制作…'
-   try{
-    const out=await PressArt.file(data,n=>note.textContent='正在制作短片 '+n+'%',ctl.signal)
-    const hash=await AutoLogo.digest(out)
-    const match=B.jobs.findIndex(j=>j.press&&!outdated(j)&&j.files?.some(x=>x.sha256===hash))
-    if(scope!==B||!box.open)throw Error('工作区已切换，请重新制作。')
-    if(match!==-1){box.close();preview(match);return}
-    const uploaded=f.photo.value==='upload'
-    const material=uploaded?{name:data.title,kind:'产品图片',uid:crypto.randomUUID(),version:crypto.randomUUID(),time:now(),file:await Portfolio.saveFile(f.upload.files[0])}:photos.find(m=>m.uid===f.photo.value)
-    const file={...await Portfolio.saveFile(out),sha256:hash,time:now(),logoState:data.logo?'applied':existing?'existing':f.hasLogo.checked?'confirmed':rule.state==='off'?'disabled':'missing',mark:data.logo?rule.file:undefined,seconds:video?8:undefined}
-    if(scope!==B||!box.open)throw Error('工作区已切换，请重新制作。')
-    const text=[data.title,data.desc,data.cta,'#'+scope.name.replace(/[^\p{L}\p{N}]/gu,'')].join('\n\n')
-    const product=initial.product
-    const job={title:data.title,model:'本机模板',text,caption:text,s:1,time:now(),k:video?7:2,creative:video,files:[file],brandLogo:rule.file,press:{video,title:data.title,desc:data.desc,cta:data.cta,color:data.color,photo:material?.uid,hasLogo:existing||f.hasLogo.checked},refs:from?.draft?.refs||product?.t||scope.name,sources:from?.draft?.sources||stamp(product?[product]:[]),promo:material}
-    await Portfolio.change(()=>{if(uploaded)(B.materials??=[]).unshift(material);B.jobs.unshift(job)})
-    box.close();go(12,Portfolio.daily()?'private':video?'video':'image');preview(0)
-   }catch(err){working=false;lock(false);refresh();note.textContent=err.message}
-  }
-  box.showModal();lucide.createIcons({root:box});load()
+  modal(name,field('request','想做什么？',brief.slice(0,1200),'area',true)+
+   '<p class="muted">'+esc(scope.name)+' · '+(video?'竖屏创意短片，英语原声，中文在上、英文在下。':'竖版海报，按品牌设置处理 Logo。')+
+   ' 由 Mac 在线时通过已登录的模型账号制作，通常每 15 分钟检查队列。成品进入本项目，等待审核，不会自动发布。</p>'+
+   '<label class="firstAgree"><input name="consent" required type="checkbox"> 我确认可将上述内容、品牌推广信息和已授权资料提供给 '+(video?'Gemini':'ChatGPT')+'，使用现有额度。</label>',
+   async d=>{
+    if(B!==scope||!d.request.trim()||!d.consent)throw Error('请确认本项目的需求及授权。')
+    if(!B.routines?.uid)await Portfolio.change(()=>{B.routines={uid:crypto.randomUUID()}})
+    const r=await XS.request('plans/once',{key:scope.routines.uid,k,rev:S.rev,brief:d.request.trim(),consent:true})
+    page=13
+    inlineNotice(r.state==='queued'?'已进入制作队列，进度见执行记录。':'已有同一任务，请查看执行记录。')
+   },'提交制作')
+  dlg.querySelector('textarea').maxLength=1200
  }
  function preview(index){
   const scope=B,j=B.jobs[index],file=j?.files?.[0]

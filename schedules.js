@@ -36,7 +36,7 @@ const Schedules=(()=>{
    (compact?btn('运营日历','go(18)','calendar-days','outline')+btn('账号管理','go(19)','contact-round','outline')+btn('全部计划','go(13)','calendar-days','outline'):btn('品牌与项目','go(15)','layout-grid','outline'))+
    (!signed()&&!P.daily()?btn('管理员登录','loginInline()','lock-keyhole','primary'):'')+'</div></div>'+
    '<div class="spPair">'+T.media.map(card).join('')+'</div>'+
-   '<p class="spHelp">'+(signed()?'云端按北京时间排队。首次启用自定义计划请提前 5 小时设置，Mac 在线接入后每 15 分钟检查。账号不符会停止，超过计划时间 6 小时不补发。':'访客计划只在当前浏览器预览，不会触发制作或发布。登录管理员账号后可设置云端计划。')+'</p>'+
+   '<p class="spHelp">'+(signed()?'云端按北京时间排队。Mac 在线时每 15 分钟检查队列，单次制作只入库。账号不符会停止，超过计划时间 6 小时不补发。':'访客计划只在当前浏览器预览，不会触发制作或发布。登录管理员账号后可设置云端计划。')+'</p>'+
    (P.daily()&&legacy('video')&&!compact?VideoProgress.panel():'')+
    (signed()||!P.daily()?'<div class="spLog box"><div class="spRow"><strong>计划执行记录</strong>'+btn('刷新','Schedules.pull()','refresh-cw','bare')+'</div><div id="spLogRows"></div></div>':'')+'</div>'
  }
