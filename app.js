@@ -221,6 +221,146 @@ function demo() {
   }));
   return b;
 }
+// The active workspace owns its previews. Only the main Yixiu workspace uses the public catalog.
+const Latest=(()=>{
+ let cleanup
+ const types=['image','video']
+ const name=k=>k==='image'?'最新图文':'最新短片'
+ const label=k=>k==='image'?'查看大图':'播放短片'
+ const timeOf=t=>String(t||'').slice(0,16)
+ function sources(work,lib){
+  const lists={image:[],video:[]}
+  if(lib){
+   for(const [k,list] of [['image',lib.dailyArtwork],['video',lib.videoArchive]]){
+    lists[k]=list.filter(x=>!x.hidden)
+   }
+  }
+  for(const job of work.jobs||[])for(const file of job.files||[]){
+   if(!/^(?:g|p)-[a-f0-9-]{36}$/.test(file.id))continue
+   const k=file.type==='video/mp4'?'video':/^image\/(?:png|webp|jpeg)$/.test(file.type)?'image':''
+   if(!k)continue
+   lists[k].push({private:true,file,day:timeOf(file.time||job.time),title:job.title||file.name,caption:job.caption||job.text||'',seconds:file.seconds})
+  }
+  // Stable ordering keeps the service’s newest-first order for same-day public films.
+  for(const k of types)lists[k].sort((a,b)=>b.day.slice(0,10).localeCompare(a.day.slice(0,10))||Number(!!a.private)-Number(!!b.private)||b.day.localeCompare(a.day))
+  return lists
+ }
+ function dispose(){cleanup?.();cleanup=null}
+ function mount(){
+  dispose()
+  const hero=$('.hero'),work=B,main=Portfolio.daily(),session=XS.session
+  if(!hero)return
+  const rail=document.createElement('div')
+  rail.className='newWorks'
+  rail.setAttribute('aria-label','最新作品')
+  const copy=document.createElement('div')
+  copy.className='newIntro'
+  let modal,urls=[],signature='',loading=false,closed=false
+  function release(){for(const uri of urls)URL.revokeObjectURL(uri);urls=[]}
+  function close(){
+   if(!modal)return
+   const el=modal;modal=null
+   el.querySelector('video')?.pause()
+   el.close();el.remove()
+   if(!closed)paint()
+  }
+  function show(row,k,url){
+   if(closed||!url)return
+   close()
+   const el=modal=document.createElement('dialog'),video=k==='video'
+   el.className='newViewer'+(video?' newPlayer':'')
+   el.setAttribute('aria-label',row.title)
+   el.innerHTML='<div class="newViewMedia"></div><div class="newDetail"><div class="newDate">'+name(k)+'　·　'+esc(row.day.slice(0,10))+'</div><h2>'+esc(row.title)+'</h2><p>'+esc(row.caption||row.alt||'')+'</p><div class="newOptions">'+(row.caption?'<button type="button" class="primary" data-copy>'+icon('copy')+'复制文案</button>':'')+'<a class="outline" download="'+esc(row.file.name||row.title)+'" href="'+esc(url)+'">'+icon('download')+'下载'+(video?'短片':'图片')+'</a></div></div><button type="button" class="newClose" aria-label="关闭预览" autofocus>'+icon('x')+'</button>'
+   const media=document.createElement(video?'video':'img')
+   if(video){media.controls=true;media.playsInline=true;media.setAttribute('aria-label',row.title)}
+   else media.alt=row.alt||row.title
+   media.src=url
+   el.querySelector('.newViewMedia').append(media)
+   el.querySelector('.newClose').onclick=close
+   el.onclick=e=>{if(e.target===el)close()}
+   el.onclose=()=>{if(modal===el)close()}
+   el.querySelector('[data-copy]')?.addEventListener('click',async e=>{
+    const button=e.currentTarget
+    try{await navigator.clipboard.writeText(row.caption);button.textContent='已复制'}
+    catch{const range=document.createRange();range.selectNodeContents(el.querySelector('p'));const selection=getSelection();selection.removeAllRanges();selection.addRange(range);button.textContent='已选中，请复制'}
+   })
+   document.body.append(el);el.showModal();lucide.createIcons({root:el})
+   if(video)media.play().catch(()=>{})
+  }
+  function tile(row,k,total){
+   const card=document.createElement('article'),video=k==='video'
+   card.className='newWork newWork-'+k
+   const title=esc(row.title||row.file.name)
+   card.innerHTML='<button class="newPoster" type="button" aria-label="'+label(k)+' · '+title+'" title="'+title+'"></button><button type="button" class="newCaption" aria-label="打开'+(video?'视频':'图文')+'成品库，'+total+' 份"><span><b>'+name(k)+'</b><span>'+esc(row.day.slice(5,10).replace('-',' / '))+'</span></span>'+icon('arrow-up-right')+'</button>'
+   const trigger=card.querySelector('.newPoster')
+   card.querySelector('.newCaption').onclick=()=>go(12,row.private&&main?'private':k)
+   const useVideo=video&&!row.thumb
+   const media=document.createElement(useVideo?'video':'img')
+   if(useVideo){media.preload='metadata';media.muted=true;media.playsInline=true}
+   else{media.alt=row.alt||row.title;media.fetchPriority='high'}
+   trigger.append(media)
+   if(video){
+    const duration=Math.round(Number(row.seconds)||0)
+    trigger.insertAdjacentHTML('beforeend','<span class="newPlay">'+icon('play')+(duration>0?Math.floor(duration/60)+':'+String(duration%60).padStart(2,'0'):'')+'</span>')
+   }
+   const failed=()=>{if(trigger.isConnected)trigger.innerHTML='<span class="newFailed">'+title+'<br>点击查看</span>'}
+   media.onerror=failed
+   function ready(url){
+    trigger.onclick=()=>show(row,k,url)
+    media.src=row.thumb?XS.asset(row.thumb.id):url+(useVideo?'#t=0.1':'')
+   }
+   if(!row.private)ready(XS.asset(row.file.id))
+   else{
+    trigger.disabled=true
+    Portfolio.read(row.file).then(blob=>{
+     if(closed||!trigger.isConnected)return
+     const url=URL.createObjectURL(blob);urls.push(url);ready(url);trigger.disabled=false
+    }).catch(()=>{if(trigger.isConnected){trigger.textContent='读取失败，点击重试';trigger.disabled=false;trigger.onclick=()=>{signature='';paint()}}})
+   }
+   return card
+  }
+  function paint(){
+   if(closed||work!==B||!hero.isConnected||modal)return
+   const lists=sources(work,main?session.lib:null)
+   const next=JSON.stringify(types.map(k=>[lists[k][0],lists[k].length]))
+   if(signature===next)return
+   signature=next
+   release()
+   rail.replaceChildren()
+   for(const k of types)if(lists[k].length)rail.append(tile(lists[k][0],k,lists[k].length))
+   if(rail.childElementCount){
+    if(!copy.isConnected){
+     for(const child of [...hero.children])if(child.tagName!=='CANVAS')copy.append(child)
+     hero.append(copy,rail);hero.classList.add('hasNewWorks')
+    }
+    lucide.createIcons({root:rail})
+   }else if(copy.isConnected){
+    hero.classList.remove('hasNewWorks');hero.append(...copy.children);copy.remove();rail.remove()
+   }
+  }
+  async function refresh(){
+   if(closed||loading||document.hidden||modal||work!==B||!main)return
+   loading=true
+   try{
+    const data=await (session.admin?XS.request('catalog'):XS.json('./collection.json'))
+    if(closed||work!==B||!hero.isConnected)return
+    session.lib=data;paint()
+   }catch{/* Keep the last successfully loaded previews during a connection failure. */}
+   finally{loading=false}
+  }
+  paint()
+  const timer=main?setInterval(refresh,60000):null
+  if(main){
+   document.addEventListener('visibilitychange',refresh)
+   window.addEventListener('pageshow',refresh)
+   if(!session.freshCatalog)refresh()
+  }
+  session.freshCatalog=false
+  cleanup=()=>{closed=true;clearInterval(timer);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('pageshow',refresh);close();release()}
+ }
+ return {mount,dispose}
+})()
+
 // The seven selected products. Existing accounts, work, edits and plans always win.
 async function seedWorks(state,{make,time,file}){
  const data=[
@@ -276,6 +416,7 @@ async function api(path,data) {
   if(path!=="state") throw Error("请登录管理员账号后再上传附件。当前未启用付费生成。");
   if(data) return XS.save(data);
   const session=await XS.open();
+  session.freshCatalog=true;
   let state=session.admin?(await XS.request('workspace')).state:XS.guest();
   if(!state){
     const starter=brand("一休冥想");
@@ -312,11 +453,7 @@ function mountPortal(){
       document.querySelector('.hero p').textContent='从品牌资料开始，策划图文、撰写脚本，送审每一份内容。';
       document.querySelector('.hero small').textContent=admin?'溪山文化　/　管理员工作区':'溪山文化　/　访客体验 · 仅在本机保存';
     }
-    document.querySelector('.workstrip').insertAdjacentHTML('afterend',
-      '<div class="shelfLinks">'+[['创意短片',videos,'films','clapperboard'],['每日一图',art,'art','images']].map(([name,rows,hash,symbol])=>
-        '<a href="#12/'+(hash==='art'?'image':'video')+'"><span class="shelfInfo">'+icon(symbol)+'<strong>'+name+'</strong><small>'+rows.length+(hash==='art'?' 张':' 支')+'</small></span>'+
-        '<span class="shelfCovers">'+rows.slice(0,4).map(r=>'<img loading="lazy" alt="" src="'+XS.asset((r.thumb||r.file).id)+'">').join('')+'</span>'+icon('arrow-up-right')+'</a>').join('')+'</div>');
-    document.querySelector('.shelfLinks').insertAdjacentHTML('afterend',Schedules.home());
+    document.querySelector('.workstrip').insertAdjacentHTML('afterend',Schedules.home());
     const slot=document.querySelector('.dailyCount');
     if(admin&&Schedules.legacy('image'))XS.request('yixiu').then(({today,rows,accountCheck})=>{
       const row=rows[0];
@@ -327,7 +464,7 @@ function mountPortal(){
       lucide.createIcons();
     }).catch(()=>{slot.querySelector('small').textContent='状态暂未读取'});
   }
-  if(page===0)Ops.home()
+  if(page===0){Ops.home();Latest.mount()}
   lucide.createIcons();
 }
 function settings(){
@@ -577,7 +714,7 @@ function landscape() {
   }
 }
 function render() {
-  stopInlineDaily();Shelf.dispose();Ops.stop();
+  stopInlineDaily();Shelf.dispose();Ops.stop();Latest.dispose();
   releasePreviews();
   Portfolio.dispose();
   $("section").innerHTML = page===15 ? Portfolio.center() : page===16 ? Portfolio.shelf() :
