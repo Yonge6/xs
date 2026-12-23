@@ -1041,7 +1041,7 @@ function create(k) {
         ]);
       }
       B.jobs.unshift({
-        ...Portfolio.stampAsset(d),
+        ...Portfolio.stampAsset(d), promotionBrief:d.brief, promotionAction:d.cta,
         title: d.title,
         k,
         s: 0,
@@ -1058,7 +1058,7 @@ function create(k) {
     },
     vid ? "生成脚本与分镜" : "生成图文草稿",
   );
-  dlg.querySelector("[name=title]").placeholder=B.name;
+  FirstRun.prefill(dlg.querySelector("form"));dlg.querySelector("[name=title]").placeholder=B.name;
   dlg.querySelector("[name=brief]").placeholder="写给谁看？最想让对方记住哪一点？";
   if (vid) {
     const s = dlg.querySelector("[name=duration]");
@@ -1069,6 +1069,7 @@ function create(k) {
   }
 }
 function edit(i) {
+  if(B.jobs[i]?.press)return FirstRun.preview(i)
   const j = B.jobs[i];
   modal(
     (j.growthId?'搜索落地页':j.creative?'创意短片':types[j.k]) + " · " + states[j.s],
@@ -1078,7 +1079,8 @@ function edit(i) {
       esc((j.spec || "") + "\n" + j.refs) +
       "</p></details>" +
       Portfolio.references(j,i) + reviewChecks(j) +
-      mediaPanel(i) +
+      (!j.result&&!j.automation&&!j.files?.length&&!j.growthId&&!outdated(j)?btn(j.k>=4?'做成短片':'做成海报','FirstRun.fromDraft('+i+')',j.k>=4?'video':'image','outline'):'')+
+      (channels.length?mediaPanel(i):'') +
       filesPanel(j) +
       (j.creative?'<details><summary>成品配文与话题标签</summary><p class="pre">'+esc(j.caption)+'</p></details>':"") + field("title", "标题", j.title, "text", true) +
       field("text", "内容", j.text, "area", true) +
@@ -1379,16 +1381,386 @@ function workSection(){
 }
 function ownerHome(){
  const date=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'}).format(new Date()).replace("星期"," · 星期")
- const basic=!Portfolio.daily()&&!Portfolio.items().length
+ const basic=!Portfolio.daily()&&!B.jobs.length&&!B.intent&&!pick('产品与服务')
  const recent=B.jobs.slice(0,3)
  const tasks=recent.map((j,i)=>'<button class="draftLine" onclick="edit('+i+')">'+icon(j.k>3||j.creative?'video':'image')+'<span>'+esc(j.title)+'</span>'+jobTag(j)+icon('chevron-right')+'</button>').join('')
- return '<div class="hero ownerHero"><canvas></canvas><small>'+esc(date)+'</small><h1>'+esc(B.name)+'</h1><p>'+(basic?'添加产品资料，开始第一次推广。':'今天想做什么内容？')+'</p><div class="flex">'+
- btn('写图文','go(1)','image','primary')+btn('做视频','go(2)','video','outline')+'</div></div>'+
+ return '<div class="hero ownerHero"><canvas></canvas><small>'+esc(date)+'</small><h1>'+esc(B.name)+'</h1><p>'+(basic?'从一句卖点开始，做第一份推广。':'今天想做什么内容？')+'</p><div class="flex">'+
+ (Portfolio.daily()?btn('写图文','go(1)','image','primary')+btn('做视频','go(2)','video','outline'):btn('做海报','FirstRun.open(false)','image','primary')+btn('做短片','FirstRun.open(true)','video','outline'))+'</div></div>'+
  '<div class="deskGrid"><div id="oxBody" class="todayList"></div><div class="todayList"><div class="row"><h2>最近稿件</h2>'+btn('全部稿件','go(3)','arrow-up-right')+'</div>'+
  (tasks||'<div class="startHere"><p>写好第一篇内容，就能在这里继续编辑。</p>'+btn('添加推广物料','go(16)','plus','outline')+'</div>')+'</div></div>'
 }
 function createMenu(k){
- return '<div class="createMenu"><h1>'+(k===1?'想写哪种图文？':'想做哪种视频？')+'</h1><p>'+(k===1?'选一种形式，填入主题和卖点，生成第一版文案。':'选一种形式，写下想展示的内容，生成脚本和分镜。')+'</p>'+
+ return '<div class="createMenu"><h1>'+(k===1?'想写哪种图文？':'想做哪种视频？')+'</h1><p>'+(k===1?'可以直接生成海报，也可以先写一篇文案。':'可以直接制作短片，也可以先写视频脚本。')+'</p>'+
+ '<div class="pressStart"><div><b>'+(k===1?'直接做成海报':'直接做成竖屏短片')+'</b><small>使用品牌资料和模板，可下载 '+(k===1?'PNG 图片':'8 秒无声 MP4')+'</small></div>'+btn(k===1?'做海报':'做短片','FirstRun.open('+(k===2)+')',k===1?'image':'video','primary')+'</div><h2>'+(k===1?'先写文案':'先写脚本')+'</h2>'+
  cards(k===1?[0,1,2,3]:[4,5,6,7])+
  '<details class="creationHelp"><summary>素材与生成说明</summary>'+mediaInfo()+'</details></div>'
 }
+
+// Shared compositor for live preview, downloadable PNG and browser-encoded MP4.
+const PressArt=(()=>{
+ const palettes=[
+  ['山色','#f8f6e7','#dae6d3','#132f2b','#204b42','#db703c'],
+  ['晚霞','#fff3dc','#f5c9a6','#522e27','#803e3c','#e16332'],
+  ['海风','#f4f5ed','#bdddec','#13304a','#1d4e73','#ed9952']
+ ]
+ const clamp=t=>Math.min(1,Math.max(0,t))
+ const smooth=t=>clamp(t)**2*(3-2*clamp(t))
+ function textLines(c,s,width,size,weight,family){
+  c.font=weight+' '+size+'px '+family
+  const out=[]
+  let line=''
+  for(const char of s.trim().replace(/\s+/g,' ')){
+   if(line&&c.measureText(line+char).width>width){out.push(line);line=''}
+   line+=char
+  }
+  if(line)out.push(line)
+  return out
+ }
+ function paint(canvas,info,t=8){
+  const {video,brand,title,desc,cta,photo,logo,rule}=info
+  const [,paper,sky,ink,green,red]=palettes[info.color]
+  const w=canvas.width,h=canvas.height,c=canvas.getContext('2d',{alpha:false}),H=h*1080/w
+  const serif='"Songti SC",STSong,"Noto Serif CJK SC",serif',sans='"PingFang SC","Microsoft YaHei",sans-serif'
+  c.save();try{c.scale(w/1080,w/1080)
+  const skyFill=c.createLinearGradient(0,0,0,H)
+  skyFill.addColorStop(0,paper);skyFill.addColorStop(.68,sky);skyFill.addColorStop(1,green)
+  c.fillStyle=skyFill;c.fillRect(0,0,1080,H)
+  const end=H-165
+  const rect=logo?LogoRules.box(1080,H,logo.width,logo.height,rule.style):null
+  const topMark=rect&&rule.style.place<3
+  const header=topMark?Math.max(116,rect.y+rect.height+64):112
+  const footer=rect&&!topMark?Math.min(end,rect.y-83):end
+  const maxTitle=video?122:112
+  const bodyTop=header+(video?161:112)
+  function fit(text,width,limit,size,weight,font){
+   let lines
+   do{lines=textLines(c,text,width,size,weight,font);if(lines.length<=limit)break;size-=3}while(size>=24)
+   if(lines.length>limit)throw Error('文字过长，请精简后再试。')
+   return {lines,size}
+  }
+  function block(text,base,width,limit,size,weight,font,step,delay){
+   const l=fit(text,width,limit,size,weight,font)
+   c.save()
+   l.lines.forEach((line,i)=>{
+    const a=video?smooth((t-delay-i*.16)/.9):1
+    c.globalAlpha=.52+.48*a
+    c.fillText(line,82,base+i*l.size*step+28*(1-a))
+   })
+   c.restore()
+   return base+(l.lines.length-1)*l.size*step
+  }
+  c.fillStyle=ink;c.textBaseline='middle'
+  block(brand,header,900,1,36,600,sans,1,0)
+  c.fillStyle=red;c.fillRect(84,header+50,86,5)
+  c.fillStyle=ink
+  const titleY=block(title,bodyTop+46,906,2,maxTitle,700,serif,1.17,.12)
+  const descY=block(desc,titleY+119,900,3,43,400,sans,1.52,1.02)
+  const lower=descY+80,bottom=footer-88
+  if(bottom-lower<115&&photo)throw Error('照片空间不足，请精简文字或调小 Logo。')
+  if(bottom-lower<15)throw Error('请精简文字或调小 Logo，避免相互遮挡。')
+  if(photo){
+   const height=bottom-lower
+   c.save()
+   c.beginPath();c.roundRect(80,lower,920,height,32);c.clip()
+   c.fillStyle=green;c.fillRect(80,lower,920,height)
+   const scale=Math.min(920/photo.width,height/photo.height)
+   const pw=photo.width*scale,ph=photo.height*scale
+   c.globalAlpha=.13;c.fillStyle=paper;c.fillRect(80,lower,920,height)
+   c.globalAlpha=1;c.drawImage(photo,(1080-pw)/2,lower+(height-ph)/2,pw,ph)
+   c.restore()
+  }else{
+   const span=bottom-lower
+   const radius=Math.min(118,span*.22)
+   c.fillStyle=red;c.beginPath();c.arc(790,lower+span*(.37-.12*t/8),radius,0,2*Math.PI);c.fill()
+   for(let j=0;j<5;j++){
+    c.fillStyle=green;c.globalAlpha=.17+j*.14;c.beginPath();c.moveTo(0,H)
+    for(let x=0;x<=1090;x+=3){
+     const z=x+35*j+t*(3+j*1.4)
+     const height=span*(.45+j*.143+.115*Math.sin(z*.006+j*3)+.056*Math.cos(z*.016+j)+.016*Math.sin(z*.05)+.003*Math.sin(z*4.62))
+     c.lineTo(x,lower+height)
+    }
+    c.lineTo(1090,H);c.closePath();c.fill()
+   }
+   c.globalAlpha=1
+   for(let i=0;i<4;i++){
+    const x=205+60*i+t*15,y=lower+span*.2+Math.cos(i*4+t*.8)*18
+    c.strokeStyle=ink;c.lineWidth=3
+    c.beginPath();c.moveTo(x-16,y-7);c.quadraticCurveTo(x-3,y-6,x,y+4)
+    c.quadraticCurveTo(x+4,y-5,x+17,y-7);c.stroke()
+   }
+  }
+  c.fillStyle=green;c.fillRect(0,footer-62,1080,H-footer+62)
+  c.fillStyle=paper;block(cta,footer+14,800,1,43,600,sans,1,2.2)
+  c.strokeStyle=paper;c.lineWidth=4;c.beginPath()
+  const dx=video?8*Math.sin(t*2):0;c.moveTo(916+dx,footer+12);c.lineTo(990+dx,footer+12);c.lineTo(965+dx,footer-13)
+  c.moveTo(990+dx,footer+12);c.lineTo(965+dx,footer+37);c.stroke()
+  if(rect&&(!rule.style.tail||t>=5)){
+   c.globalAlpha=rule.style.opacity/100
+   c.drawImage(logo,rect.x,rect.y,rect.width,rect.height)
+  }
+  }finally{c.restore()}
+ }
+ async function file(info,progress,signal){
+  const canvas=document.createElement('canvas')
+  canvas.width=1080;canvas.height=info.video?1920:1350
+  const name=info.title.replace(/[\\/:*?"<>|]/g,'-')
+  if(!info.video){
+   paint(canvas,info)
+   const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'))
+   if(!blob)throw Error('浏览器无法导出图片。')
+   return new File([blob],name+'.png',{type:'image/png'})
+  }
+  if(!window.VideoEncoder)throw Error('当前浏览器不支持视频编码，请用新版 Chrome 打开，或先制作海报。')
+  const M=await import('./mediabunny.js')
+  const output=new M.Output({target:new M.BufferTarget(),format:new M.Mp4OutputFormat()})
+  const source=new M.CanvasSource(canvas,{codec:'avc',bitrate:3800000,keyFrameInterval:2})
+  output.addVideoTrack(source,{frameRate:24})
+  try{
+   await output.start()
+   for(let n=0;n<192;n++){
+    signal.throwIfAborted()
+    paint(canvas,info,n/24)
+    await source.add(n/24,1/24)
+    if(n%6===0)progress(Math.round(100*n/192))
+   }
+   source.close()
+   await output.finalize()
+   return new File([output.target.buffer],name+'.mp4',{type:'video/mp4'})
+  }catch(e){await output.cancel().catch(()=>{});throw e}
+ }
+ return {paint,file,palettes}
+})()
+
+// A first promotion lives in the same workspace, asset store and results ledger as other jobs.
+const FirstRun=(()=>{
+ const goalsText=['私信咨询','查看商品，立即下单','私信预约到店','免费试听','下载体验','了解订阅','开始试玩','阅读完整内容','访问官网']
+ const img=f=>/^image\//.test(f?.type)
+ const symbol=v=>v?'video':'image'
+ function seed(){
+  const product=!Portfolio.sub()||B.ownLibrary?pick('产品与服务'):null
+  return {title:product?.t||B.primaryProduct||B.name,desc:product?.v||B.intent||'',product}
+ }
+ function brandFields(){
+  return field('product','主推产品或服务（选填）')+field('intent','一句话介绍卖点（选填）')+
+   '<label class="firstAgree"><input type="checkbox" name="verifiedProduct"> 我已核实以上产品资料，存入品牌资料库供内部创作</label>'
+ }
+ function newProfile(d,dest){
+  if(!d.verifiedProduct){dest.primaryProduct=d.product.trim();return}
+  if(!d.product.trim()||!d.intent.trim())throw Error('请填写产品和卖点，或取消资料确认，稍后再录入。')
+  dest.items.unshift({g:1,c:'产品与服务',t:d.product.trim(),v:d.intent.trim(),status:'已确认',scope:'仅内部',source:'品牌创建人确认',uid:crypto.randomUUID(),version:crypto.randomUUID(),exp:'',time:now()})
+ }
+ function prefill(form){
+  const {title,desc}=seed()
+  if(!Portfolio.daily()||desc){
+   form.elements.title.value=title
+   form.elements.brief.value=desc
+   form.elements.cta.value=goalsText[goals.indexOf(Portfolio.purpose())]||'了解更多，请私信咨询'
+  }
+ }
+ function fromDraft(i){
+  const j=B.jobs[i],video=j?.k>=4
+  if(!j||outdated(j)){alert('这份稿件引用的资料已变化，请先复核。');return}
+  const f=dlg.querySelector('form').elements
+  if(f.title.value!==j.title||f.text.value!==j.text){alert('请先保存你刚才的修改，再制作成品。');return}
+  dlg.close()
+  open(video,{press:{title:j.title,desc:j.promotionBrief||seed().desc,cta:j.promotionAction,photo:j.promo?.uid},draft:j})
+ }
+ function host(title){
+  const box=document.createElement('dialog');box.className='pressBox'
+  box.setAttribute('aria-label',title)
+  document.body.append(box)
+  box.addEventListener('close',()=>box.remove(),{once:true})
+  return box
+ }
+ function pixels(bitmap,w,h){
+  const el=document.createElement('canvas')
+  el.width=Math.max(1,w);el.height=Math.max(1,h)
+  const ctx=el.getContext('2d',{willReadFrequently:true})
+  ctx.drawImage(bitmap,0,0,el.width,el.height)
+  return ctx.getImageData(0,0,el.width,el.height)
+ }
+ function marked(photo,logo,style){
+  const scale=96/Math.max(logo.width,logo.height)
+  const t=LogoRules.template(pixels(logo,Math.round(logo.width*scale),Math.round(logo.height*scale)))
+  return t&&LogoRules.probe(pixels(photo,...LogoRules.frameSize(photo.width,photo.height)),t,style)>=.72
+ }
+ function open(video=false,from){
+  const scope=B,initial=seed(),old=from?.press
+  const box=host(video?'制作短片':'制作海报')
+  const rule=LogoRules.policy(Portfolio.root(),B,video?'video':'image')
+  const goal=Portfolio.purpose(),photos=Portfolio.items().filter(m=>m.kind!=='品牌标识'&&img(m.file))
+  const asset=photos.find(x=>x.uid===old?.photo)
+  const title=old?.title||initial.title,desc=old?.desc||initial.desc
+  box.innerHTML='<form class="pressEditor"><div class="pressView"><canvas aria-label="成品预览"></canvas><small>'+(video?'竖屏短片 · 8 秒 · 无声 MP4':'竖版海报 · 1080 × 1350 PNG')+'</small></div>'+
+   '<div class="pressFields"><div class="row"><h2>'+(video?'制作短片':'制作海报')+'</h2>'+ '<button type="button" aria-label="关闭" class="pressX">'+icon('x')+'</button>' +'</div>'+
+   '<small>'+esc(scope.name)+'　·　模板制作，不扣积分</small>'+
+   field('headline','标题',title.slice(0,26),'text',true)+field('detail','想告诉顾客什么？',desc.slice(0,55),'area',true)+
+   field('action','希望顾客下一步做什么？',old?.cta||goalsText[goals.indexOf(goal)]||'了解更多','text',true)+
+   '<div class="pressColors">'+PressArt.palettes.map(([n,,,ink],i)=>'<label><input type="radio" name="color" value="'+i+'" '+((old?.color??0)===i?'checked':'')+'><i style="background:'+ink+'"></i>'+n+'</label>').join('')+'</div>'+
+   '<label>配图<select name="photo"><option value="">使用山水插画</option>'+photos.map(m=>'<option value="'+esc(m.uid)+'" '+(asset===m?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'<option value="upload">上传产品照片…</option></select></label>'+
+   '<div hidden data-file><input aria-label="产品照片" type="file" name="upload" accept="image/png,image/jpeg,image/webp"><small>保存后可在推广物料中复用。</small></div>'+
+   '<label class="firstAgree" data-has hidden><input type="checkbox" name="hasLogo"> 照片中已有 Logo</label>'+
+   '<small data-logo></small><div role="status" class="pressNote"></div><button class="primary" type="submit">生成并预览'+(video?'短片':'海报')+'</button></div></form>'
+  box.querySelector('.pressX').onclick=()=>box.close()
+  const form=box.querySelector('form'),f=form.elements,canvas=form.querySelector('canvas'),note=box.querySelector('.pressNote'),submit=box.querySelector('[type=submit]')
+  canvas.width=video?720:648;canvas.height=video?1280:810
+  f.headline.maxLength=26;f.detail.maxLength=55;f.action.maxLength=24
+  f.detail.placeholder='例如，周六下午来店里，亲手挑三种当季鲜花。'
+  const ctl=new AbortController()
+  let photo,logo,existing=false,pending=true,working=false,frame,rev=0,invalid=false
+  const info=()=>({brand:scope.name,video,rule,photo,logo:existing||f.hasLogo.checked?null:logo,title:f.headline.value.trim(),desc:f.detail.value.trim(),cta:f.action.value.trim(),color:+f.color.value})
+  function refresh(){
+   cancelAnimationFrame(frame)
+   const value=info()
+   const caption=form.querySelector('[data-logo]')
+   caption.textContent=existing||f.hasLogo.checked?'照片含标识，已跳过加标':rule.state==='on'?(rule.style.tail?'Logo 将在片尾出现':'自动使用当前品牌或项目的 Logo'):rule.state==='off'?'已按设置关闭 Logo':'未上传 Logo，使用品牌名称'
+   const draw=()=>{
+    canvas.getContext('2d',{alpha:false}).resetTransform()
+    try{
+     PressArt.paint(canvas,{...value,title:value.title||'填写标题',desc:value.desc||'用一句话介绍产品或服务',cta:value.cta||'了解更多'},video&&!matchMedia('(prefers-reduced-motion: reduce)').matches?(performance.now()/1000)%8:8)
+    }catch(err){note.textContent=err.message;submit.disabled=true;return}
+    if(video&&box.open&&!working&&!matchMedia('(prefers-reduced-motion: reduce)').matches)frame=requestAnimationFrame(draw)
+   }
+   if(!invalid&&!working)note.textContent=''
+   submit.disabled=invalid||working||pending
+   draw()
+  }
+  async function load(){
+   const token=++rev
+   pending=true;invalid=false;submit.disabled=true
+   const upload=f.photo.value==='upload'
+   form.querySelector('[data-file]').hidden=!upload
+   form.querySelector('[data-has]').hidden=!f.photo.value||rule.state!=='on'
+   f.upload.required=upload;f.hasLogo.checked=!!(asset&&asset.uid===f.photo.value&&old?.hasLogo)
+   photo?.close();photo=null;existing=false;cancelAnimationFrame(frame)
+   try{
+    if(rule.state==='on'&&!logo){
+     const bitmap=await createImageBitmap(await Portfolio.read(rule.file))
+     if(token!==rev){bitmap.close();return}
+     logo=bitmap
+    }
+    if(f.photo.value){
+     const blob=upload?f.upload.files[0]:await Portfolio.read(photos.find(m=>m.uid===f.photo.value).file)
+     if(blob){
+      await Portfolio.validate(blob,true)
+      const bitmap=await createImageBitmap(blob)
+      if(token!==rev){bitmap.close();return}
+      photo=bitmap
+      existing=!!(logo&&marked(photo,logo,rule.style))
+     }
+    }
+   }catch(e){if(token===rev){invalid=true;note.textContent='图片读取失败，请重新选择。'+e.message}}
+   finally{if(token===rev){pending=false;refresh()}}
+  }
+  form.oninput=e=>{if(!working&&!['photo','upload'].includes(e.target.name))refresh()}
+  f.photo.onchange=f.upload.onchange=load
+  box.oncancel=e=>{if(working)e.preventDefault()}
+  box.addEventListener('close',()=>{rev++;cancelAnimationFrame(frame);ctl.abort();photo?.close();logo?.close()},{once:true})
+  form.onsubmit=async e=>{
+   e.preventDefault()
+   if(invalid||pending||working||scope!==B)return
+   const data=info()
+   if(!data.title||!data.desc||!data.cta){note.textContent='请填写标题、卖点和行动引导。';return}
+   working=true;cancelAnimationFrame(frame)
+   const lock=v=>{for(const el of form.elements)el.disabled=v}
+   lock(true);note.textContent='正在制作…'
+   try{
+    const out=await PressArt.file(data,n=>note.textContent='正在制作短片 '+n+'%',ctl.signal)
+    const hash=await AutoLogo.digest(out)
+    const match=B.jobs.findIndex(j=>j.press&&!outdated(j)&&j.files?.some(x=>x.sha256===hash))
+    if(scope!==B||!box.open)throw Error('工作区已切换，请重新制作。')
+    if(match!==-1){box.close();preview(match);return}
+    const uploaded=f.photo.value==='upload'
+    const material=uploaded?{name:data.title,kind:'产品图片',uid:crypto.randomUUID(),version:crypto.randomUUID(),time:now(),file:await Portfolio.saveFile(f.upload.files[0])}:photos.find(m=>m.uid===f.photo.value)
+    const file={...await Portfolio.saveFile(out),sha256:hash,time:now(),logoState:data.logo?'applied':existing?'existing':f.hasLogo.checked?'confirmed':rule.state==='off'?'disabled':'missing',mark:data.logo?rule.file:undefined,seconds:video?8:undefined}
+    if(scope!==B||!box.open)throw Error('工作区已切换，请重新制作。')
+    const text=[data.title,data.desc,data.cta,'#'+scope.name.replace(/[^\p{L}\p{N}]/gu,'')].join('\n\n')
+    const product=initial.product
+    const job={title:data.title,model:'本机模板',text,caption:text,s:1,time:now(),k:video?7:2,creative:video,files:[file],brandLogo:rule.file,press:{video,title:data.title,desc:data.desc,cta:data.cta,color:data.color,photo:material?.uid,hasLogo:existing||f.hasLogo.checked},refs:from?.draft?.refs||product?.t||scope.name,sources:from?.draft?.sources||stamp(product?[product]:[]),promo:material}
+    await Portfolio.change(()=>{if(uploaded)(B.materials??=[]).unshift(material);B.jobs.unshift(job)})
+    box.close();go(12,Portfolio.daily()?'private':video?'video':'image');preview(0)
+   }catch(err){working=false;lock(false);refresh();note.textContent=err.message}
+  }
+  box.showModal();lucide.createIcons({root:box});load()
+ }
+ function preview(index){
+  const scope=B,j=B.jobs[index],file=j?.files?.[0]
+  if(!j?.press||!file)return
+  const video=j.press.video,box=host('成品预览'),locked=!!j.result,review=j.s!==2&&!locked
+  const urlSlot={};let busy=false
+  const close='<button type="button" class="pressX" aria-label="关闭" data-close>'+icon('x')+'</button>'
+  box.innerHTML='<div class="pressEditor"><div class="pressView">'+(video?'<video controls playsinline muted autoplay loop></video>':'<img alt="'+esc(j.title)+'">')+'<small>已存入成品库 · '+(video?'MP4':'PNG')+'</small></div><div class="pressFields"><div class="row"><h2>'+(locked?'发布记录':review?'确认成品':'准备发布')+'</h2>'+close+'</div><small>'+esc(B.name)+'　·　'+(locked?'已登记':review?'待审核':'已审核')+'</small><label>发布配文<textarea aria-label="发布配文" '+(review?'':'readonly')+'>'+esc(j.text)+'</textarea></label>'+
+   '<div class="pressTools"><button data-get>'+icon('download')+'下载'+(video?'短片':'海报')+'</button><button data-copy>'+icon('copy')+'复制配文</button></div>'+
+   (review?'<label class="firstAgree"><input type="checkbox" data-ok> 已核对内容、素材授权和平台标识要求</label>':'<p>'+(locked?esc(j.result.platform+' · '+j.result.day+' · '+j.result.period):'下载成品并复制配文，到平台发布后再回来登记。登记不会代发。')+'</p>')+
+   '<div role="status" class="pressNote"></div><button class="primary" data-next disabled>'+(locked?'填写或更新效果':review?'审核通过，准备发布':'已在平台发布，登记链接')+'</button><div class="pressTools"><button data-again>'+icon('square-pen')+'另做一版</button><button data-other>'+icon(video?'image':'video')+'同款做'+(video?'海报':'短片')+'</button></div>'+
+   (locked?'<button data-board>查看推广效果</button>':!j.automation&&!j.destinations?.length?'<button data-discard>'+icon('trash-2')+'删除这份作品</button>':'')+'</div></div>'
+  const q=s=>box.querySelector(s),note=q('.pressNote'),next=q('[data-next]')
+  q('[data-close]').onclick=()=>box.close()
+  q('[data-again]').onclick=()=>{box.close();open(video,j)}
+  q('[data-other]').onclick=()=>{box.close();open(!video,j)}
+  const discard=q('[data-discard]')
+  if(discard)discard.onclick=async()=>{
+   if(busy||scope!==B||B.jobs[index]!==j||j.result||j.automation||j.destinations?.length)return
+   if(!confirm('从稿件和成品库删除《'+j.title+'》的这份'+(video?'短片':'海报')+'？原始物料将保留。'))return
+   busy=true;discard.disabled=true
+   try{
+    await Portfolio.change(()=>B.jobs.splice(index,1))
+    box.close();go(page,Portfolio.daily()?'private':'daily')
+   }catch(e){busy=false;note.textContent=e.message+' 请关闭后重试。'}
+  }
+  if(locked)q('[data-board]').onclick=()=>{box.close();Ops.viewResults(j.result);go(20)}
+  q('[data-get]').onclick=()=>Portfolio.download(file)
+  q('[data-copy]').onclick=async e=>{
+   try{await navigator.clipboard.writeText(q('textarea').value);e.currentTarget?.setAttribute('title','已复制');note.textContent='配文已复制'}
+   catch{q('textarea').select();note.textContent='请复制选中的配文'}
+  }
+  next.onclick=async()=>{
+   if(scope!==B||busy||B.jobs[index]!==j)return
+   if(!review){box.close();logResult(index);return}
+   const text=q('textarea').value.trim()
+   if(!text||!q('[data-ok]').checked){note.textContent='请先核对配文并勾选确认。';return}
+   if(outdated(j)){note.textContent='引用资料已变更，请重新制作。';return}
+   busy=true;next.disabled=true;box.querySelectorAll('button').forEach(b=>b.disabled=true)
+   try{
+    await Portfolio.change(()=>Object.assign(j,{s:2,caption:text,text,time:now()}))
+    box.close();go(12,Portfolio.daily()?'private':video?'video':'image');preview(index)
+   }catch(e){busy=false;box.querySelectorAll('button').forEach(b=>b.disabled=false);note.textContent=e.message}
+  }
+  box.oncancel=e=>{if(busy)e.preventDefault()}
+  box.onclose=()=>{q('video')?.pause();if(urlSlot.url)URL.revokeObjectURL(urlSlot.url)}
+  box.showModal();lucide.createIcons({root:box})
+  Portfolio.read(file).then(blob=>{
+   if(!box.open)return
+   const media=q('video,img')
+   media.onerror=()=>note.textContent='无法预览，请检查文件后重试。'
+   media.addEventListener(video?'loadeddata':'load',()=>{next.disabled=false},{once:true})
+   media.src=urlSlot.url=URL.createObjectURL(blob)
+  }).catch(e=>note.textContent=e.message)
+ }
+ function resultForm(j,r){
+  const f=dlg.querySelector('form'),el=f.elements
+  const learn=dlg.querySelector('#numbers')
+  const apply=()=>{
+   const key=metricKey(j.goal||el.goal?.value||Portfolio.purpose())
+   const waiting=el.period.value==='待回填'
+   learn.hidden=waiting
+   for(const input of learn.querySelectorAll('input')){
+    const shown=[key,'views','clicks','spend'].includes(input.name)||el.moreMetrics.checked
+    input.closest('label').hidden=!shown
+    input.required=!waiting&&[key,'views'].includes(input.name)
+   }
+   el.moreMetrics.parentNode.hidden=waiting
+   el.lesson.closest('label').hidden=waiting
+   el.traffic.closest('label').hidden=waiting&&(!r.traffic||r.traffic==='自然')
+  }
+  learn.insertAdjacentHTML('afterend','<label class="firstAgree"><input type="checkbox" name="moreMetrics"> 填写其他指标</label>')
+  f.addEventListener('change',apply);apply()
+ }
+ function prepareBrand(){
+  const e=dlg.querySelector('form').elements
+  e.kind.value='实物商品';e.product.maxLength=26;e.product.placeholder='如，周末手作花束'
+  e.intent.placeholder='如，周六到店自选三种当季鲜花'
+  e.site.addEventListener('invalid',()=>e.site.closest('details').open=true)
+ }
+ return {open,preview,fromDraft,brandFields,newProfile,prefill,resultForm,prepareBrand}
+})()

@@ -593,8 +593,8 @@ function logResult(i, target=-1) {
       (dest ? '<div class="notice">'+esc(TimePlan.platforms[dest.platform]+' @'+dest.account)+'</div>'+field('goal','观察指标',r.goal||Portfolio.purpose(),goals) : j.campaign || j.growthId
         ? "<h3>" + esc(j.platform + " · " + j.goal) + "</h3>"
         : '<div class="grid two">' +
-          field("platform", "平台", r.platform, channelsList) +
-          field("goal", "观察指标", r.goal, goals) +
+          field("platform", "平台", r.platform||B.networks?.[0], channelsList) +
+          field("goal", "观察指标", r.goal||j.goal||Portfolio.purpose(), goals) +
           "</div>") +
       '<div class="grid two">' +
       field("day", "发布日期", r.day || today(), "date", true) +
@@ -617,19 +617,23 @@ function logResult(i, target=-1) {
       field("listens", "免费试听数", r.listens, "number") +
       field("installs", "应用下载数", r.installs, "number") +
       field("subscriptions", "付费订阅数", r.subscriptions, "number") +
+      field("trials", "游戏试玩数", r.trials, "number") +
+      field("reads", "官网阅读数", r.reads, "number") +
+      field("explores", "官网探索数", r.explores, "number") +
       field("minutes", "人工制作分钟", r.minutes, "number") +
       field("spend", "制作与投放成本（元）", r.spend, "number") +
       "</div>" +
       field("lesson", "观察与下一轮调整", r.lesson) +
       (r.link && !r.verified ? btn("撤销登记", "undoLog(" + i + "," + target + ")", "undo-2") : ""),
     async (d) => {
-      if(Object.keys(d).some(k=>['views','clicks','leads','orders','visits','listens','installs','subscriptions','minutes','spend'].includes(k)&&d[k]!==''&&(!Number.isFinite(+d[k])||+d[k]<0||+d[k]>1e12)))throw Error('请核对数据范围。')
+      if(Object.keys(d).some(k=>['views','clicks','leads','orders','visits','listens','installs','subscriptions','trials','reads','explores','minutes','spend'].includes(k)&&d[k]!==''&&(!Number.isFinite(+d[k])||+d[k]<0||+d[k]>1e12)))throw Error('请核对数据范围。')
       if (d.day > today()) throw Error("不能登记未来的发布。");
       if (
         !d.link.trim() ||
         B.jobs.some(x=>(x.publications||[x.result]).some(v=>v && v!==r && v.link===d.link.trim()))
       )
         throw Error("请使用不同的作品链接或记录编号。");
+      delete d.moreMetrics
       const goal = j.goal || d.goal;
       if (d.period !== "待回填" && (!d.views || !d[metricKey(goal)]))
         throw Error("请填写曝光量和对应的观察指标，确实为零时填 0。");
@@ -646,11 +650,15 @@ function logResult(i, target=-1) {
         j.result=dest?j.publications[0]:entry
         j.time=now()
       }
-      if(dest)await Portfolio.change(apply)
-      else{apply();await sync()}
+      await Portfolio.change(apply)
+      if(typeof FirstRun!=='undefined'&&target===-1){
+        Ops.viewResults(entry)
+        page=20
+      }
     },
     "保存记录",
   );
+  if(typeof FirstRun!=='undefined')FirstRun.resultForm(j,r)
   if(r.verified)dlg.querySelector('[name=link]').readOnly=true
   dlg.querySelector("[name=day]").max = today();
   dlg.querySelectorAll("input[type=number]").forEach((x) => {
@@ -673,7 +681,7 @@ async function undoLog(i,target=-1) {
   render();
 }
 const metricKey = (g) =>
-  ["leads", "orders", "visits", "listens", "installs", "subscriptions"][
+  ["leads", "orders", "visits", "listens", "installs", "subscriptions","trials","reads","explores"][
     goals.indexOf(g)
   ];
 function stats(a) {
@@ -825,7 +833,7 @@ function exportReview() {
       "预约",
       "免费试听",
       "应用下载",
-      "付费订阅",
+      "付费订阅","游戏试玩","官网阅读","官网探索",
       "制作分钟",
       "成本元",
       "观察指标",
@@ -849,7 +857,7 @@ function exportReview() {
         r.visits,
         r.listens,
         r.installs,
-        r.subscriptions,
+        r.subscriptions,r.trials,r.reads,r.explores,
         r.minutes,
         r.spend,
         r.goal || j.goal,
@@ -1107,7 +1115,7 @@ function gallery() {
     "成品库",
     galleryPane === "video" && historyCount ? "一休冥想　·　点击封面播放短片，查看配文与话题标签" :
     days.length && galleryPane === "daily" ? esc(days.at(-1).day) + " 至 " + esc(days[0].day) + "　·　点击每日图查看原图和配文" :
-      "当前工作区的稿件成品。点击稿件可查看正文、创作依据与历史版本。",
+      "点击标题预览、审核或登记发布。",
   );
   if (days.length || historyCount) {
     const panes = [
@@ -1122,15 +1130,21 @@ function gallery() {
     if (galleryPane === "daily") return html + dailyShelf(days);
     if (galleryPane === "video" && historyCount) return html + filmShelf(a);
   }
+  if(!days.length&&a.length&&typeof FirstRun!=='undefined'&&!Portfolio.daily()){
+    const videos=a.filter(x=>x.f.type==='video/mp4').length
+    if(videos&&videos<a.length){
+     html+='<div class="tabs">'+[['daily','全部'],['image','图文 · '+(a.length-videos)],['video','视频 · '+videos]].map(([k,n])=>btn(n,"go(12,'"+k+"')",'',galleryPane===k?'on':'')).join('')+'</div>'
+    }
+  }
   if (!a.length)
     return (
-      html +
+      html + (typeof FirstRun!=='undefined'?'<div class="box empty"><h2>从第一份作品开始</h2><p>填写标题和卖点，即可生成可下载的海报或短片。</p>'+btn('做海报','FirstRun.open(false)','image','primary')+btn('做短片','FirstRun.open(true)','video','outline')+'</div>':
       '<div class="box empty"><h2>还没有上传成品</h2><p>在内容管理中打开稿件，添加成品附件后保存。推广中的素材请在推广物料中管理。</p>' +
       btn("选择稿件", "go(3)", "folder", "primary") +
-      "</div>"
+      "</div>")
     );
   for (const vid of [false, true]) {
-    if (days.length && vid !== (galleryPane === "video")) continue;
+    if ((days.length||(!Portfolio.daily()&&['image','video'].includes(galleryPane)&&a.some(x=>x.f.type.startsWith(galleryPane+'/')))) && vid !== (galleryPane === "video")) continue;
     const entries = a.filter((x) => x.f.type.startsWith("video/") === vid);
     if (!entries.length) continue;
     html +=
@@ -1159,9 +1173,9 @@ function gallery() {
             '</div><div class="row">' +
             jobTag(j) +
             '<div class="beFile">'+assetLink(f)+'</div>' +
-            BrandExport.button(f,i,j.files.indexOf(f)) +
+            (j.press?'':BrandExport.button(f,i,j.files.indexOf(f))) +
             "</div>" +
-            btn(esc(j.title), "edit(" + i + ")", "file-text") +
+            (j.press?btn(esc(j.title), "edit(" + i + ")", "file-text")+nextAction(j,i):btn(esc(j.title), "edit(" + i + ")", "file-text")) +
             AutoLogo.label(f) +
             (f.provider?'<div class="muted" style="padding:0 4px">'+esc(f.provider)+'</div>':"")+
             "</article>",
@@ -1271,7 +1285,15 @@ const Portfolio=(()=>{
   }).join('')
   for(const child of [...row.children])if(!child.classList.contains('mobile'))child.remove()
   row.insertAdjacentHTML('beforeend','<button class="pfMarkBtn" aria-label="管理当前 Logo" title="上传或更换 Logo" onclick="Portfolio.profile()">'+mark(identity(),B.name)+'</button><select id="pfSwitch" title="切换品牌或项目" aria-label="切换品牌">'+list+'</select><button class="pfAdd" aria-label="品牌与项目" title="管理品牌与项目" onclick="go(15)">'+icon('layout-grid')+'</button>')
-  $('#pfSwitch').onchange=e=>enter(...e.target.value.split(',').map(Number))
+  if(typeof FirstRun!=='undefined')$('#pfSwitch').add(new Option('＋ 新建品牌','add'))
+  $('#pfSwitch').onchange=e=>{
+   if(e.target.value==='add'){
+    e.target.value=S.active+','+index()
+    if(!$('#brief')||confirm('新建品牌会离开当前企划，继续吗？'))newBrand()
+    return
+   }
+   enter(...e.target.value.split(',').map(Number))
+  }
   hydrate()
  }
  function handle(i,p=-1,dest=15){return 'enter('+i+','+p+','+dest+')'}
@@ -1381,17 +1403,17 @@ const Portfolio=(()=>{
   const own=a.logo,logo=own||(isProject?parent.logo:null),y=web()&&!fresh&&i===0&&!isProject
   const address=growth?.site||a.site||(y?'https://yixiu.wonderelian.com':'')
   const target=growth?.goal||a.goal||(isProject&&fresh?(parent.growth?.goal||parent.goal||(web()&&i===0?'免费试听':'')):'')||(y?'免费试听':'有效咨询')
-  const label=isProject?'项目':'品牌'
+  const label=isProject?'项目':'品牌',quick=fresh&&!isProject&&typeof FirstRun!=='undefined'
   const channels=networks.map((n,k)=>'<label><input type="checkbox" name="network'+k+'" '+((a.networks||(isProject&&fresh?parent.networks:null))?.includes(n)?'checked':'')+'> '+esc(n)+'</label>').join('')
   modal((fresh?'新建':'编辑')+label,
    (isProject?'<p class="muted">所属品牌　'+esc(parent.name)+(a.ownLibrary?'　·　独立资料、语料、物料与数据，沿用品牌积分。':'　·　与品牌共享资料、语料和积分，独立管理推广物料、企划与数据。')+'</p>':'')+
    '<div class="pfUpload"><div id="pfPreview">'+mark(logo,a.name||(isProject?parent?.name:'+')||'+')+'</div><div><label class="pfUploadBtn">'+icon('upload')+(own?'更换 Logo':'上传 Logo')+'<input id="pfLogo" type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><p id="pfFileNote">'+(own?esc(own.name):isProject?'留空则沿用品牌 Logo':'PNG、JPEG、WebP · 最大 8 MB')+'</p>'+
    (own?'<label class="pfClear"><input name="clear" type="checkbox"> '+(isProject?'恢复品牌 Logo':'移除当前 Logo')+'</label>':'')+'</div></div>'+
    '<small>用于图文和视频合成。建议上传透明 PNG，保留标识原有比例。</small>'+
-   field('name',label+'名称',a.name,'text',true)+field('intent','推广重点（选填）',a.intent)+
+   field('name',label+'名称',a.name,'text',true)+(quick?FirstRun.brandFields():field('intent','推广重点（选填）',a.intent))+
    '<div class="grid two">'+field('goal','核心目标',target,goals)+field('kind','推广对象',a.kind||(isProject&&fresh?parent.kind:null)||'应用演示',kinds)+'</div>'+
-   field('site','官网域名（选填，使用 HTTPS）',address,'url')+
-   '<div class="pfChannels"><strong>常用推广渠道</strong><div>'+channels+'</div></div>'+
+   (quick?'<details class="firstMore"><summary>官网和常用平台（选填）</summary>':'')+field('site','官网域名（选填，使用 HTTPS）',address,'url')+
+   '<div class="pfChannels"><strong>常用推广渠道</strong><div>'+channels+'</div></div>'+(quick?'</details>':'')+
    '<p class="muted">'+(guest()?'当前为访客体验，Logo 与物料仅保存在本机浏览器。':web()?'仅管理员可查看，保存后不会对外发布。':'仅保存在本机工作区。')+' 选择渠道不会自动开通账号或发布任务。</p>',
    async d=>{
     const name=d.name.trim(),website=url(d.site,true),list=isProject?projects(parent):S.brands
@@ -1407,11 +1429,13 @@ const Portfolio=(()=>{
       if(isProject)(parent.projects??=[]).push(dest);else S.brands.push(dest)
      }
      Object.assign(dest,{name,logo:newLogo,site:website,goal:d.goal,kind:d.kind,intent:d.intent.trim().slice(0,300),networks:networks.filter((_,k)=>d['network'+k])})
+     if(quick)FirstRun.newProfile(d,dest)
      if(growth)Object.assign(growth,{site:website,goal:d.goal})
      if(fresh)choose(isProject?i:S.brands.length-1,isProject?projects(parent).length-1:-1)
     })
-    if(fresh)page=15
-   },fresh?'创建并切换':'保存修改')
+    if(fresh)page=quick?0:15
+   },quick?'保存，开始推广':fresh?'创建并切换':'保存修改')
+  if(quick)FirstRun.prepareBrand()
   hydrate()
   const input=$('#pfLogo'),clear=oneInside('clear')
   if(y)oneInside('site').readOnly=true

@@ -81,6 +81,11 @@ const Ops=(()=>{
   const events=[],slots=[],fixed=[],seen=new Set(),now=Date.now(),base=mid()
   const push=e=>{if(e.time>=from&&e.time<to)events.push(e)}
   const scopes=scopeList(),byUid=new Map(scopes.map(w=>[w.a.routines?.uid,w]))
+  for(const w of scopes)for(const j of w.a.jobs){
+   const r=j.result
+   if(!r||j.destinations?.length||!r.day)continue
+   push({w,kind:'post',manual:true,source:j.k>3?'video':'image',time:T.start(r.day),state:'recorded',name:workTitle(j),note:r.platform+' · '+r.period})
+  }
   for(const r of runs.rows||[]){
    const w=byUid.get(r.key);if(!w)continue
    if(replace&&w.a===B&&replace.kind===r.k&&!r.targets.some(t=>['working','published','recorded'].includes(t.state)))continue
@@ -139,7 +144,7 @@ const Ops=(()=>{
    const r=e.record
    return '<div class="oxTask vpTask"><time>'+when(e.time)+'</time><span class="oxKind video">'+icon('clapperboard')+'</span><div><b>'+esc(r.title)+'</b>'+sub([e.w.name,VideoProgress.info(r),r.stage==='synced'?'同步于 '+T.clock(r.updated).slice(5):''].filter(Boolean).join(' · '))+'</div>'+VideoProgress.badges(r)+'<div>'+VideoProgress.actions(r)+'</div></div>'
   }
-  return '<div class="oxTask"><time>'+when(e.time)+'</time><span class="oxKind '+e.kind+'">'+icon(({video:'clapperboard',image:'images',post:'send'})[e.kind])+'</span><div><b>'+esc(e.name)+'</b>'+sub(e.w.name+' · '+(e.kind==='post'?formats[e.source]+'发布':formats[e.kind])+(e.requested&&e.requested!==e.time?' · 从 '+when(e.requested)+' 错峰':'')+(e.note?' · '+e.note:''))+'</div>'+status(e)+button('查看','open(\''+e.w.id+'\')','arrow-up-right','bare')+'</div>'
+  return '<div class="oxTask"><time>'+(e.manual?'当日':when(e.time))+'</time><span class="oxKind '+e.kind+'">'+icon(({video:'clapperboard',image:'images',post:'send'})[e.kind])+'</span><div><b>'+esc(e.name)+'</b>'+sub(e.w.name+' · '+(e.kind==='post'?formats[e.source]+'发布':formats[e.kind])+(e.requested&&e.requested!==e.time?' · 从 '+when(e.requested)+' 错峰':'')+(e.note?' · '+e.note:''))+'</div>'+status(e)+(e.manual?button('复盘',"open('"+e.w.id+"',11)",'arrow-up-right','bare'):button('查看','open(\''+e.w.id+'\')','arrow-up-right','bare'))+'</div>'
  }
  function calendar(){
   const rows=timeline(start,start+count*D).filter(e=>(filter==='all'||filter===e.w.id)&&(type==='all'||e.kind===type))
@@ -217,14 +222,15 @@ const Ops=(()=>{
  const sum=(list,k)=>list.reduce((s,v)=>v[k]==null?s:(s||0)+v[k],null)
  const ratio=(n,d)=>n!=null&&d>0?fmt(100*n/d)+'%':'—'
  const cost=(n,d)=>n!=null&&d>0?'¥'+fmt(n/d):'—'
+ function workTitle(j){return (j.press?(j.press.video?'短片 · ':'海报 · '):'')+j.title}
  function metrics(ws,span,objective,window='all'){
   const from=T.day(mid()-(span-1)*D),to=T.day(mid()),lines=[],links=[]
   for(const w of ws){
-   for(const j of publicationRows(w.a.jobs)){
+   for(const [idx,job] of w.a.jobs.entries())for(const j of publicationRows([job])){
     const r=j.result
     if(!r||r.day<from||r.day>to||r.goal!==objective||window!=='all'&&r.period!==window)continue
     const observed=r.period&&r.period!=='待回填'
-    lines.push({w,title:j.title,day:r.day,period:r.period,platform:(r.platform||'未分类')+(r.account?' @'+r.account:''),views:observed?value(r.views):null,clicks:observed?value(r.clicks):null,wins:observed?value(r[metricKey(objective)]):null,spend:observed?value(r.spend):null})
+    lines.push({w,job:idx,title:workTitle(job),day:r.day,period:r.period,platform:(r.platform||'未分类')+(r.account?' @'+r.account:''),views:observed?value(r.views):null,clicks:observed?value(r.clicks):null,wins:observed?value(r[metricKey(objective)]):null,spend:observed?value(r.spend):null})
    }
    for(const l of w.a.growth?.links||[])if(l.result&&l.goal===objective&&l.result.from>=from&&l.result.to<=to)links.push({...l,w})
   }
@@ -254,7 +260,7 @@ const Ops=(()=>{
   const measured=m.lines.filter(x=>x.wins!==null)
   const top=box(row(h('作品表现'),sub(m.from+' 至 '+m.to+' · 按发布日期'))+tiles(m.nums)+sub('已回填 '+measured.length+' / '+m.lines.length+' 条发布记录。缺失显示 —。点击转化率和单次成本只计算对应两项都有数据的记录。'+(period==='all'?'含不同观察时长，可切换为同一窗口比较。':'')))
   const action=selected==='all'?current().id:selected
-  const table=m.lines.length?'<div class="oxScroll"><table><thead><tr>'+['作品 / 发布日','渠道','曝光','点击',esc(goal),'成本（元）','观察窗口'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+m.lines.sort((a,b)=>(b.wins??-1)-(a.wins??-1)).map(x=>'<tr><td>'+esc(x.title)+sub(x.w.name+' · '+x.day)+'</td><td>'+esc(x.platform)+'</td><td>'+fmt(x.views)+'</td><td>'+fmt(x.clicks)+'</td><td>'+fmt(x.wins)+'</td><td>'+fmt(x.spend)+'</td><td>'+esc(x.period)+'</td></tr>').join('')+'</tbody></table></div>':empty('这个周期还没有对应的发布记录。请在发布复盘登记作品和效果。')
+  const table=m.lines.length?'<div class="oxScroll"><table><thead><tr>'+['作品 / 发布日','渠道','曝光','点击',esc(goal),'成本（元）','观察窗口'].map(s=>'<th>'+s+'</th>').join('')+'</tr></thead><tbody>'+m.lines.sort((a,b)=>(b.wins??-1)-(a.wins??-1)).map(x=>'<tr><td>'+(x.w.a===B&&x.job>=0?btn(esc(x.title)+' · '+(x.period==='待回填'?'填效果':'更新'),'logResult('+x.job+')','pencil','bare'):esc(x.title))+sub(x.w.name+' · '+x.day)+'</td><td>'+esc(x.platform)+'</td><td>'+fmt(x.views)+'</td><td>'+fmt(x.clicks)+'</td><td>'+fmt(x.wins)+'</td><td>'+fmt(x.spend)+'</td><td>'+esc(x.period)+'</td></tr>').join('')+'</tbody></table></div>':empty('这个周期还没有对应的发布记录。请在发布复盘登记作品和效果。')
   return filters+top+(ws.some(w=>w.main)?siteReport():'')+
     (measured.length?'<div class="oxPair">'+box(h('渠道转化排行')+chart(m.lines,x=>x.platform))+box(h('高转化内容')+chart(m.lines,x=>x.w.name+' · '+x.title))+'</div>':'')+
     box(row(h('作品明细'),button('登记与回填','open(\''+action+'\',11)','pencil-line'))+table)+
@@ -266,16 +272,16 @@ const Ops=(()=>{
   const w=current(),m=metrics([w],7,P.purpose())
   const useSite=w.main&&signed()&&ga.from
   const events=timeline(mid(),mid()+D).filter(e=>e.w.a===B)
-  const next=events.find(e=>e.time>=Date.now()&&!['blocked','blockedTarget','cancelled','expired'].includes(e.state))
+  const next=events.find(e=>!e.manual&&e.time>=Date.now()&&!['blocked','blockedTarget','cancelled','expired'].includes(e.state))
   const attention=events.filter(e=>['blocked','uncertain','blockedTarget'].includes(e.state)).length
   const count=(w.a.jobs||[]).filter(j=>j.s===1).length
   const watchAccount=w.main&&original.accountCheck&&Object.values(original.accountCheck.channels||{}).includes('login')
   const action=(glyph,label,detail,fn)=>'<button class="todayLine" onclick="'+fn+'">'+icon(glyph)+'<span>'+label+'</span><b>'+esc(detail)+'</b>'+icon('chevron-right')+'</button>'
   const plan=watchAccount?action('contact-round','发布账号','需要登录','go(19)'):attention?action('circle-alert','发布异常',attention+' 项待核对','go(13)'):action('calendar-days','发布日历',next?when(next.time)+' '+next.name:'查看安排','go(18)')
-  const effect=useSite?'官网访客 '+fmt(ga.users)+' 人':m.lines.length?'近 7 天 · '+m.lines.length+' 条记录':signed()?'查看数据':'登录查看'
+  const effect=useSite?'官网访客 '+fmt(ga.users)+' 人':m.lines.length?m.lines.some(x=>x.wins!==null)?'7 天 · '+P.purpose()+' '+fmt(sum(m.lines,'wins')):m.lines.length+' 条待回填':'查看数据'
   return '<div class="row"><h2>今日工作</h2>'+btn('自动化设置','go(13)','settings-2')+'</div>'+
    action('clipboard-check','审核稿件',count?count+' 份待审核':'查看稿件',count?'openFilter(1)':'go(3)')+plan+
-   action('chart-no-axes-combined','推广效果',effect,!signed()&&!m.lines.length?'loginInline()':'go(20)')
+   action('chart-no-axes-combined','推广效果',effect,'go(20)')
  }
  function home(){
   reset();selected=current().id;goal=P.purpose();period='all';days=7;filter='all';type='all';network='all';start=mid();focus=start;count=7
@@ -285,7 +291,7 @@ const Ops=(()=>{
   if(get(id)?.a!==B)await open(id,14)
   if(get(id)?.a===B)Growth.open(3)
  }
- return {screen,mount,prepare,stop,home,open,update,links,select,shift,span,editAccount,removeAccount,blocked,preview,selectReceipt,result,receipt,
+ return {viewResults(r){owner=B;selected=current().id;goal=r.goal;period='all';const age=mid()-T.start(r.day);days=age>=30*D?90:age>=7*D?30:7},screen,mount,prepare,stop,home,open,update,links,select,shift,span,editAccount,removeAccount,blocked,preview,selectReceipt,result,receipt,
    scope:v=>fieldChange('filter',v),kind:v=>fieldChange('type',v),network:v=>fieldChange('network',v),
    boardScope:v=>{if(v!=='all'){const w=get(v);goal=w.a.growth?.goal||w.a.goal||(w.main?'免费试听':'有效咨询')}fieldChange('selected',v)},
    goal:v=>fieldChange('goal',v),days:v=>fieldChange('days',v),period:v=>fieldChange('period',v)}

@@ -174,3 +174,61 @@ header .pfAdd{display:none}
 .ownerHero .newIntro{padding-top:6px}
 @media(min-width:961px){.hero.ownerHero.hasNewWorks canvas{max-height:50%}}
 @media(max-width:760px){.ownerHero .newIntro{padding-top:0}}
+
+.pressBox{padding:0;width:min(850px,94vw);max-width:94vw;max-height:94dvh;border:none;border-radius:21px;background:#fff;box-shadow:0 24px 80px #102a2338;color:#183c31}
+.pressBox::backdrop{background:#10261fc2;backdrop-filter:blur(5px)}
+body:has(.pressBox[open]){overflow:hidden}
+.pressEditor{display:grid;grid-template-columns:46% 54%;margin:0;align-items:stretch}
+.pressView{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#e8eee6;padding:28px 22px;gap:16px;min-width:0}
+.pressView :is(img,video,canvas){display:block;max-height:min(62vh,600px);width:auto;max-width:100%;object-fit:contain;border-radius:10px;box-shadow:0 10px 28px #102a2322}
+.pressFields{display:flex;flex-direction:column;justify-content:center;padding:26px 30px;min-width:0;gap:10px}
+.pressFields label,.pressFields input,.pressFields select,.pressFields textarea{margin:0}
+.pressFields input,.pressFields select,.pressFields textarea{margin-top:4px;padding:9px 11px;line-height:1.5}
+.pressFields textarea{height:92px}
+.pressFields textarea[aria-label]{height:168px}
+.pressFields .row,.pressFields h2{margin:0}
+.pressBox .pressFields h2{font-size:22px;font-weight:600}
+.pressX{padding:7px}
+.pressBox small{font-size:12px;color:#586e64}
+.pressFields .primary{margin:0;justify-content:center;padding:12px}
+.pressNote{font-size:13px;line-height:1.5;color:#94532b}
+.pressNote:empty{display:none}
+.pressColors,.pressTools{display:flex;gap:8px;flex-wrap:wrap}
+.pressTools button,.pressColors label{display:flex;align-items:center;gap:6px;border-radius:9px;border:1px solid #dae5da;padding:8px 12px;font-size:13px;justify-content:center;flex:1;cursor:pointer;white-space:nowrap}
+.pressColors input{position:absolute;opacity:0;pointer-events:none}
+.pressColors label:has(:checked){background:#edf4eb;border-color:#598372}
+.pressColors label:focus-within{outline:2px solid #2e6558}
+.pressColors i{width:12px;height:12px;border-radius:50%}
+.firstAgree{display:flex;align-items:center;gap:7px;color:#486154;font-size:13px}
+.firstAgree input[type=checkbox]{width:16px;height:16px;margin:0;flex:none}
+dialog [hidden]{display:none!important}
+.pressStart{background:#e7efe6;border-radius:14px;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 30px}
+.pressStart b{display:block;font-size:17px}
+.pressStart small{font-size:13px;color:#52695f}
+.pressStart button{flex:none}
+.firstMore{padding:10px 0 15px}
+.firstMore summary{cursor:pointer;color:#396451}
+.firstMore[open] summary{margin-bottom:12px}
+@media(max-width:700px){
+ .pressEditor{display:block}.pressView{padding:16px;gap:8px}
+ .pressView :is(img,video,canvas){max-height:31dvh}
+ .pressFields{padding:17px;gap:8px}.pressFields textarea{height:68px}
+ .pressFields textarea[aria-label]{height:106px}
+ .pressColors label,.pressTools button{padding:8px;font-size:12px}
+ .pressStart{padding:13px;flex-wrap:wrap}.pressStart button{width:100%}
+ .pressX{position:absolute;top:10px;right:10px;background:white;border-radius:50%}
+}
+.pressFields .primary{position:sticky;bottom:0;z-index:1;box-shadow:0 8px 0 6px white}
+.pressFields .primary:disabled{opacity:.7;cursor:wait}
+.pressFields .pressX{color:#234134}
+.pressBox .pressFields .primary{width:100%}
+@media(max-width:700px){
+ .pressView :is(img,video,canvas){max-height:25dvh}
+ .pressFields .pressX{display:grid;place-items:center;min-width:34px;height:34px}
+ .pressFields .pressX svg{display:block}
+ .pressFields .primary{bottom:8px}
+ .pressFields textarea{height:60px}
+ .pressFields{gap:6px}
+}
+
+.pressFields button[data-discard]{align-self:center;color:#835751;font-size:13px;padding:6px;border:none;background:transparent}
