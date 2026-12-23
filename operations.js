@@ -28,19 +28,26 @@ const Ops=(()=>{
  }
  function receipt(i,n){dlg.close();logResult(i,n)}
  let start=mid(),focus=start,count=7,filter='all',type='all',network='all',days=7,goal='',watch,period='all',selected,accounts=[]
- let runs={},original={},ga={},owner,epoch=0
+ let runs={},original={},ga={},films=null,owner,epoch=0
  function stop(){epoch++;clearInterval(watch)}
  function reset(){
   if(owner!==B){filter='all';network='all';selected=current().id;goal=P.purpose();owner=B}
-  runs={};original={};ga={}
+  runs={};original={};ga={};films=null
  }
  async function update(){
   const el=$('#oxBody'),serial=++epoch
-  if(!signed()||!el)return
+  if(!el)return
+  if(!signed()){
+   if(page===18||page===0){
+    const data=await VideoProgress.fetchLog()
+    if(serial===epoch&&el.isConnected&&!dlg.open){films=data;draw()}
+   }
+   return
+  }
   const request=async n=>{try{return await XS.request(n)}catch{return {unavailable:true}}}
-  const data=await Promise.all([request('operations'),request('yixiu'),request('growth')])
+  const data=await Promise.all([request('operations'),request('yixiu'),request('growth'),VideoProgress.fetchLog()])
   if(serial!==epoch||!el.isConnected||dlg.open)return
-  ;[runs,original,ga]=data
+  ;[runs,original,ga,films]=data
   draw()
  }
  const pickScope=(v,fn,all=true)=>choose('筛选工作区',fn,[...(all?[['all','全部品牌与项目']]:[]),...scopeList().map(w=>[w.id,w.name])],v)
@@ -86,6 +93,7 @@ const Ops=(()=>{
   }
   for(const w of scopes)for(const k of T.media){
    const p=replace&&w.a===B&&replace.kind===k?replace.plan:plan(w,k)
+   if(w.main&&k==='video'&&!replace&&films)VideoProgress.events(p.mode==='legacy'?films:{...films,next:null},from,to,w,push)
    if(p.mode==='legacy'&&k==='image'){
     for(let d=Math.max(from-D,base-90*D);d<to+D;d+=D){
      const daily=original.rows?.find(x=>x.day===T.day(d))
@@ -127,6 +135,10 @@ const Ops=(()=>{
  }
  const status=e=>pill(labels[e.state]||'待核验',['blocked','uncertain','expired','blockedTarget'].includes(e.state)?'warn':['done','recorded','published','published_verified'].includes(e.state)?'ok':'')
  function item(e){
+  if(e.record){
+   const r=e.record
+   return '<div class="oxTask vpTask"><time>'+when(e.time)+'</time><span class="oxKind video">'+icon('clapperboard')+'</span><div><b>'+esc(r.title)+'</b>'+sub([e.w.name,VideoProgress.info(r),r.stage==='synced'?'同步于 '+T.clock(r.updated).slice(5):''].filter(Boolean).join(' · '))+'</div>'+VideoProgress.badges(r)+'<div>'+VideoProgress.actions(r)+'</div></div>'
+  }
   return '<div class="oxTask"><time>'+when(e.time)+'</time><span class="oxKind '+e.kind+'">'+icon(({video:'clapperboard',image:'images',post:'send'})[e.kind])+'</span><div><b>'+esc(e.name)+'</b>'+sub(e.w.name+' · '+(e.kind==='post'?formats[e.source]+'发布':formats[e.kind])+(e.requested&&e.requested!==e.time?' · 从 '+when(e.requested)+' 错峰':'')+(e.note?' · '+e.note:''))+'</div>'+status(e)+button('查看','open(\''+e.w.id+'\')','arrow-up-right','bare')+'</div>'
  }
  function calendar(){
@@ -138,8 +150,8 @@ const Ops=(()=>{
    return '<button type="button" aria-pressed="'+(d===focus)+'" class="'+(today?'oxToday':'')+'" onclick="Ops.select('+d+')"><span>'+(today?'今天':'周'+T.weekdays[new Date(d+8*3600000).getUTCDay()])+'</span><b>'+date(d).replace('-','/')+'</b><div>'+Object.keys(formats).map(k=>{const n=items.filter(e=>e.kind===k).length;return n?'<small class="'+k+'">'+formats[k]+' '+n+'</small>':''}).join('')+(items.length?'':'—')+'</div></button>'
   }).join('')+'</div>'
   const list=rows.filter(e=>e.time>=focus&&e.time<focus+D)
-  const old=(filter==='all'||filter==='0:0')&&plan(scopeList()[0],'video').mode==='legacy'
-  return head+box(dates+grid+sub('同平台同账号错峰至少 30 分钟。预计时刻受制作、审核、登录与设备在线状态影响。'+(old?'一休原视频每 5 小时循环，未取得精确时点，单独提示。':'')))+
+  const old=(type==='all'||type==='video')&&(filter==='all'||filter==='0:0')&&get('0:0')&&plan(get('0:0'),'video').mode==='legacy'
+  return head+box(dates+grid+(old?'<div class="vpNext">'+icon('clapperboard')+'<span>一休 · 下次生成视频　<b>'+VideoProgress.showTime(films)+'</b></span><small>每 5 小时 · 后续为预计时刻</small></div>':'')+sub('同平台同账号错峰至少 30 分钟。预计时刻受制作、审核、登录与设备在线状态影响。'))+
    box(row(h(date(focus)+' · '+list.length+' 项安排'),button('刷新记录','update()','refresh-cw','bare'))+'<div id="oxAgenda">'+(list.map(item).join('')||empty('这一天没有符合条件的安排。',button('设置计划','open(\''+(filter==='all'?current().id:filter)+'\')','calendar-plus')) )+'</div>')+
    sub(signed()?(runs.last?'最近读取队列 '+T.clock(runs.last)+' · ':'')+'自定义计划首次启用请提前 5 小时设置，Mac 在线接入后每 15 分钟检查。':'访客只显示本机排期和一休示例。')
  }

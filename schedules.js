@@ -12,7 +12,7 @@ const Schedules=(()=>{
  const opts=(obj,sel)=>Object.entries(obj).map(([v,t])=>option(v,t,sel)).join('')
  const name=(t)=>T.platforms[t.platform]+' @'+t.account
  const brief=(k,p=get(k))=>p.mode==='legacy'?(k==='image'?'每天 08:30':'每 5 小时'):p.mode==='off'?'已关闭':T.summary(p)
- const accounts=(k,p=get(k))=>p.mode==='legacy'?k==='image'?'四平台 · 20:30 核验':'仅入库待审':p.mode==='off'?'未启用':p.publish==='archive'?policy.archive:p.targets.length+' 个账号 · '+policy[p.publish]
+ const accounts=(k,p=get(k))=>p.mode==='legacy'?k==='image'?'四平台 · 20:30 核验':'Gemini · 质检后同步成品库':p.mode==='off'?'未启用':p.publish==='archive'?policy.archive:p.targets.length+' 个账号 · '+policy[p.publish]
  const short=t=>T.clock(t).slice(5)
  let timer
  function stop(){clearInterval(timer)}
@@ -27,7 +27,7 @@ const Schedules=(()=>{
   return '<article class="spCard"><div class="spRow"><span class="spIcon">'+icon(iconFor(k))+'</span><strong>'+T.names[k]+'计划</strong><small class="spPill '+(mode==='off'?'paused':'')+'">'+(old?'原有任务':on?signed()?'已启用':'本机预览':'已关闭')+'</small></div>'+
    '<div class="spMain">'+esc(mode==='off'?'暂未启用':brief(k,p))+'</div><div class="spMeta">'+esc(mode==='off'?'设置频率、时间与平台账号':accounts(k,p))+'</div>'+
    (target.length?'<ul class="spTargets">'+target.map(t=>'<li><span>'+esc(name(t))+'</span><small>'+esc(t.at||'就绪后')+'</small></li>').join('')+'</ul>':'')+
-   '<div class="spNext">'+(on?'接下来　'+upcoming.map(t=>'<time>'+short(t)+'</time>').join(' '):old?image?'按现有一休日图流程执行':'Gemini · 延续原任务周期':image?'可设置每天多个出图时间':'支持按小时循环和每周指定日')+'</div>'+
+   '<div class="spNext">'+(on?'接下来　'+upcoming.map(t=>'<time>'+short(t)+'</time>').join(' '):old?image?'按现有一休日图流程执行':'下次生成　<time id="vpWhen">读取计划中…</time>':image?'可设置每天多个出图时间':'支持按小时循环和每周指定日')+'</div>'+
    '<div class="pfActions">'+btn((mode==='off'?'设置':'编辑')+T.names[k]+'计划',"Schedules.edit('"+k+"')",'sliders-horizontal','outline')+(mode!=='off'?btn(signed()?'暂停':'模拟暂停',"Schedules.pause('"+k+"')",'pause','bare'):'')+'</div></article>'
  }
  function panel(compact=false){
@@ -37,6 +37,7 @@ const Schedules=(()=>{
    (!signed()&&!P.daily()?btn('管理员登录','loginInline()','lock-keyhole','primary'):'')+'</div></div>'+
    '<div class="spPair">'+T.media.map(card).join('')+'</div>'+
    '<p class="spHelp">'+(signed()?'云端按北京时间排队。首次启用自定义计划请提前 5 小时设置，Mac 在线接入后每 15 分钟检查。账号不符会停止，超过计划时间 6 小时不补发。':'访客计划只在当前浏览器预览，不会触发制作或发布。登录管理员账号后可设置云端计划。')+'</p>'+
+   (P.daily()&&legacy('video')&&!compact?VideoProgress.panel():'')+
    (signed()||!P.daily()?'<div class="spLog box"><div class="spRow"><strong>计划执行记录</strong>'+btn('刷新','Schedules.pull()','refresh-cw','bare')+'</div><div id="spLogRows"></div></div>':'')+'</div>'
  }
  function status(state){return '<span class="spPill '+(['blocked','uncertain'].includes(state)?'warn':['queued','waiting','expired','cancelled','approval'].includes(state)?'paused':'')+'">'+esc(labels[state]||'待核对')+'</span>'}
@@ -57,6 +58,7 @@ const Schedules=(()=>{
   try{await navigator.clipboard.writeText(el.dataset.link);inlineNotice('原帖链接已复制')}catch{prompt('原帖链接',el.dataset.link)}
  }
  async function pull(){
+  VideoProgress.pull()
   const el=$('#spLogRows');if(!el)return
   const scope=B
   if(!signed()||!B.routines?.uid){display({rows:[]});return}

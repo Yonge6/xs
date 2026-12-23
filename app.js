@@ -221,6 +221,56 @@ function demo() {
   }));
   return b;
 }
+// The seven selected products. Existing accounts, work, edits and plans always win.
+async function seedWorks(state,{make,time,file}){
+ const data=[
+ ['yixiu','一休冥想','yixiu','yixiu-image2','免费试听','想在阅读或睡前安静片刻的人','用一段自然声建立每天的休息习惯','阅读时如何试听自然声？','用耳机低音量播放一段海浪声，读完一页，再决定要不要继续。','读完这一页，听一会儿海。','小红书 Instagram Pinterest TikTok YouTube'],
+ ['buer','不二见己','buer-doudoulong','human-design-image2','应用下载','希望把日常反思变成行动的记录者','用 AI 对话整理日常困惑，积累个人成长档案','每天的反思怎样变成下一步行动？','从今天的一次犹豫开始，和不二见己聊聊当时的选择。回看成长档案，挑一件明天能做的小事。','今天哪一刻，你差一点说出了真实想法？','小红书 微信公众号 视频号'],
+ ['wendao','三慢问道','wendao','wendao-image2','应用下载','想读懂古典原文的通勤读者','通过原文和不同层次的解读，逐句读懂经典','读不懂古文，可以从哪里开始？','先读一句原文，看看自己理解了什么，再对照三慢问道的不同解读。一次只读一句也可以。','今天只读一句，看看它和你的生活有什么关系。','微信公众号 视频号 小红书'],
+ ['xiazi','虾子曰 昨日世界','xiazi','xiazi-image2','官网阅读','关心国际动态和双语阅读的读者','以双语图文呈现昨日热点，分开事实和观点','哪里可以用中英双语回看昨天的热点？','打开虾子曰昨日世界，先看画面和中文摘要，再对照英文表述。讨论观点之前，先核对事件来源。','昨天，哪件事值得我们再看一眼？','微信公众号 小红书 Instagram'],
+ ['style-atlas','艺术风格图鉴','style-atlas','style-atlas-image2','官网探索','需要视觉参考的设计师和插画爱好者','并排比较艺术风格，让选参考图有据可依','怎样区分画面很相似的两种风格？','在图鉴里各找一个例子，先比较颜色，再看轮廓、笔触和空间。试着用三个词说出它们的差别。','把两张图放在一起，你最先看到哪处不同？','小红书 Pinterest Instagram'],
+ ['noon','NOONFALL 正午','noonfall','noonfall','游戏试玩','喜欢空间推理和光影解谜的玩家','转动太阳，用影子为提灯人搭出前往灯塔的路','正午里提灯人过不去，怎样找到路？','先别急着移动提灯人。试着转动太阳，观察浮岛的影子在哪里接上，再走向灯塔。','如果桥是影子做的，你会把太阳移到哪边？','抖音 TikTok YouTube'],
+ ['star','星涡信使','swirlstar-courier','swirlstar-night','游戏试玩','喜欢艺术探索和轻松骑行的玩家','在画中骑行，沿路收集星光、点亮小屋','星涡信使里可以怎样探索画作？','骑车进入画中，沿途寻找星光。点亮小屋后停一停，看看熟悉的画面里藏了哪些细节。','骑进星夜，把捡到的第一束光送到窗前。','小红书 Instagram TikTok']
+ ]
+ const brands=state.brands,first=brands[0]
+ if(first?.selectedWorksVersion>=1||!first)return false
+ const uid=()=>crypto.randomUUID(),now=time()
+ const find=(list,name,site)=>list.find(b=>b.name===name||site&&b.site?.replace(/\/$/,'')===site)
+ function create(name){const b=make(name);brands.push(b);return b}
+ let games=find(brands,'游戏')
+
+ for(const [key,name,icon,cover,goal,audience,intent,q,answer,copy,channels] of data){
+  const site=key==='xiazi'?'https://xiazishuo.com':'https://'+key+'.wonderelian.com'
+  const game=['noon','star'].includes(key)
+  if(key==='xiazi'&&!games)games=create('游戏')
+  if(game)games.projects??=[]
+  let w=key==='yixiu'?first:find(game?games.projects:brands,name,site)
+  if(!w){
+   if(game){w={name,uid:uid(),jobs:[],items:[],ownLibrary:true};games.projects.push(w)}
+   else w=create(name)
+  }
+  w.site??=site;w.goal??=goal;w.kind??='应用演示';w.intent??=intent
+  w.networks??=channels.split(' ');w.materials??=[]
+  const material=(kind,name,text,tags,asset,link=site)=>w.materials.push({uid:uid(),version:uid(),kind,name,text,tags,file:asset,time:now,link})
+  if(!w.logo&&key!=='yixiu'&&w.logo!==null){
+   w.logo=await file('app-icon-'+icon)
+   material('品牌标识',name+' · 应用图标','来自个人官网的产品图标。',name,w.logo)
+  }
+  material('产品图片',name+' · 官网主视觉',intent,name,await file('project-'+cover),'https://wonderelian.com/zh/')
+  material('推广文案',name+' · 首期选题',copy+'\n\n'+answer,channels)
+  material('落地页',name+' · 产品入口',q,w.goal)
+  if(!game||w.ownLibrary){
+   w.items??=[]
+   for(const [g,c,t,v] of [[1,'产品与服务',name,intent],[1,'品牌定位',name+' · 定位',intent],[1,'目标客群','建议受众',audience],[2,'客户问答',q,answer]]){
+    if(!w.items.some(x=>x.c===c))w.items.push({g,c,t,v,uid:uid(),version:'v1',time:now,source:c==='目标客群'?'推广建议':site,status:c==='目标客群'||g===2?'待核实':'已确认',exp:'',scope:'仅内部'})
+   }
+  }
+  if(key!=='yixiu'&&!w.growth&&w.site===site)w.growth={site,goal:w.goal,topics:[{id:uid(),q,intent:'了解产品',url:site+'/',source:site+'/',answer,action:w.goal,target:site+'/',origin:'推广建议'}],links:[],checks:[],search:null}
+ }
+ first.selectedWorksVersion=1
+ return true
+}
+
 async function api(path,data) {
   if(path==="asset"&&XS.session.admin) return XS.request("file",data);
   if(path!=="state") throw Error("请登录管理员账号后再上传附件。当前未启用付费生成。");
@@ -236,6 +286,7 @@ async function api(path,data) {
     if(session.admin)state.rev=(await XS.save(state)).rev;
   }
   if(!session.admin&&state.brands[0].logo===undefined)state.brands[0].logo={id:'xs-public-yixiu',type:'image/png',name:'一休冥想.png'};
+  if(!session.admin&&await seedWorks(state,{make:brand,time:now,file:async n=>({id:'work-'+n+'.webp',name:n+'.webp',type:'image/webp'})}))state.rev=(await XS.save(state)).rev;
   return {state,models:[],channels:[]};
 }
 function mountPortal(){

@@ -132,7 +132,7 @@ const goals = [
   "到店预约",
   "免费试听",
   "应用下载",
-  "付费订阅",
+  "付费订阅", "游戏试玩", "官网阅读", "官网探索",
 ];
 const angles = ["场景提问", "产品细节", "动作演示"];
 const formats = ["UGC 带货", "商品卖点", "小红书笔记", "朋友圈图文"];
@@ -1234,6 +1234,7 @@ const Portfolio=(()=>{
   const a=root(),p=projects(a).find(x=>x.uid===a.currentProject&&!x.archived)
   if(p){
    for(const key of ['items','plan','base','paid','logs','month','cost']){
+    if(key==="items"&&p.ownLibrary)continue
     Object.defineProperty(p,key,{configurable:true,enumerable:false,get:()=>a[key],set:v=>{a[key]=v}})
    }
   }
@@ -1305,7 +1306,7 @@ const Portfolio=(()=>{
    if(!response.ok)throw Error('标识暂未加载。')
    return new Blob([await response.arrayBuffer()],{type:'image/png'})
   }
-  if(web()&&/^(?:art|film|story)-[a-zA-Z0-9-]+\.(?:jpg|jpeg|png|mp4|webp)$/.test(f.id)){
+  if(web()&&/^(?:art|film|story|work)-[a-zA-Z0-9-]+\.(?:jpg|jpeg|png|mp4|webp)$/.test(f.id)){
    const response=await fetch(XS.asset(f.id))
    if(!response.ok)throw Error('作品未加载，请刷新后再试。')
    return new Blob([await response.arrayBuffer()],{type:f.type})
@@ -1383,7 +1384,7 @@ const Portfolio=(()=>{
   const label=isProject?'项目':'品牌'
   const channels=networks.map((n,k)=>'<label><input type="checkbox" name="network'+k+'" '+((a.networks||(isProject&&fresh?parent.networks:null))?.includes(n)?'checked':'')+'> '+esc(n)+'</label>').join('')
   modal((fresh?'新建':'编辑')+label,
-   (isProject?'<p class="muted">所属品牌　'+esc(parent.name)+'　·　与品牌共享资料、语料和积分，独立管理推广物料、企划与数据。</p>':'')+
+   (isProject?'<p class="muted">所属品牌　'+esc(parent.name)+(a.ownLibrary?'　·　独立资料、语料、物料与数据，沿用品牌积分。':'　·　与品牌共享资料、语料和积分，独立管理推广物料、企划与数据。')+'</p>':'')+
    '<div class="pfUpload"><div id="pfPreview">'+mark(logo,a.name||(isProject?parent?.name:'+')||'+')+'</div><div><label class="pfUploadBtn">'+icon('upload')+(own?'更换 Logo':'上传 Logo')+'<input id="pfLogo" type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><p id="pfFileNote">'+(own?esc(own.name):isProject?'留空则沿用品牌 Logo':'PNG、JPEG、WebP · 最大 8 MB')+'</p>'+
    (own?'<label class="pfClear"><input name="clear" type="checkbox"> '+(isProject?'恢复品牌 Logo':'移除当前 Logo')+'</label>':'')+'</div></div>'+
    '<small>用于图文和视频合成。建议上传透明 PNG，保留标识原有比例。</small>'+
@@ -1448,21 +1449,22 @@ const Portfolio=(()=>{
  }
  function center(){
   const i=S.active,b=root(),ps=projects(),archived=ps.filter(x=>x.archived).length
-  const cover=(a,n)=>{
-   const total=a.jobs.filter(x=>x.s===1).length+projects(a).reduce((s,v)=>s+(v.archived?0:v.jobs.filter(x=>x.s===1).length),0)
+  const cover=(a,n,p=-1)=>{
    const projectCount=projects(a).filter(v=>!v.archived).length
-   return '<button class="pfCard '+(n===i?'pfCurrent':'')+'" onclick="Portfolio.'+handle(n)+'" aria-pressed="'+(n===i)+'">'+mark(a.logo,a.name)+'<span class="pfTitle"><strong>'+esc(a.name)+'</strong><small>'+projectCount+' 个项目　·　'+total+' 份待审核</small></span>'+icon(n===i?'circle-check':'chevron-right')+'</button>'
+   const focus=a===B,goal=a.growth?.goal||a.goal
+   const summary=[p>=0?'项目':projectCount?projectCount+' 个项目':goal||'品牌',p>=0?goal:(a.materials?.length||0)+' 份物料'].filter(Boolean)
+   return '<button class="pfCard '+(focus?'pfCurrent':'')+'" onclick="Portfolio.'+handle(n,p)+'" aria-pressed="'+focus+'">'+mark(a.logo,a.name)+'<span class="pfTitle"><strong>'+esc(a.name)+'</strong><small>'+esc(summary.join(' · '))+'</small></span>'+icon(focus?'circle-check':'chevron-right')+'</button>'
   }
   const row=(v,n)=>{
    const active=v===B,arch=v.archived
-   return '<div class="pfProject '+(active?'pfSelected':'')+'">'+mark(v.logo||b.logo,v.name)+'<div class="pfTitle"><strong>'+esc(n<0?'品牌日常':v.name)+(active?' <em>当前</em>':arch?' <em>已归档</em>':'')+'</strong><small>'+esc([v.growth?.goal||v.goal||(web()&&i===0&&n===-1?'免费试听':'有效咨询'),v.intent,...v.networks||[]].filter(Boolean).join(' · '))+'</small></div><div class="pfStat"><b>'+v.jobs.length+'</b> 稿件　 <b>'+(v.materials?.length||0)+'</b> 物料</div><div class="pfActions">'+
+   return '<div class="pfProject '+(active?'pfSelected':'')+'">'+mark(v.logo||b.logo,v.name)+'<div class="pfTitle"><strong>'+esc(n<0?v.name+' · 日常推广':v.name)+(active?' <em>当前</em>':arch?' <em>已归档</em>':'')+'</strong><small>'+esc([v.growth?.goal||v.goal||(web()&&i===0&&n===-1?'免费试听':'有效咨询'),v.intent,...v.networks||[]].filter(Boolean).join(' · '))+'</small></div><div class="pfStat"><b>'+v.jobs.length+'</b> 稿件　 <b>'+(v.materials?.length||0)+'</b> 物料</div><div class="pfActions">'+
     (!arch?act('进入',handle(i,n,0),'arrow-right',active?'primary':'outline')+act('编辑','profile('+i+','+n+')','','bare'):'')+
     (n>=0?act(arch?'恢复':'归档','archive('+n+')','','bare'):'')+'</div></div>'
   }
   return '<div class="pfPanel"><div class="pfTop"><div><h1>品牌与项目</h1><p>'+S.brands.length+' 个品牌　/　'+S.brands.reduce((n,x)=>n+projects(x).filter(v=>!v.archived).length,0)+' 个进行中的项目</p></div><div class="pfActions">'+(guest()&&XS.session.online?btn('登录管理品牌','loginInline()','lock-keyhole','outline'):'')+act('新建品牌','newBrand()','plus','primary')+'</div></div>'+
-   '<div class="pfCards">'+S.brands.map(cover).join('')+'</div>'+
+   '<div class="pfCards">'+S.brands.map((a,n)=>cover(a,n)).join('')+S.brands.map((a,n)=>projects(a).map((v,p)=>v.ownLibrary&&!v.archived?cover(v,n,p):'').join('')).join('')+'</div>'+
    '<div class="pfSpot"><div class="pfIdentity"><button class="pfMarkBtn" onclick="Portfolio.profile('+i+',-1)" aria-label="编辑品牌 Logo">'+mark(b.logo,b.name)+'</button><div class="pfTitle"><h2>'+esc(b.name)+'</h2><small>'+esc(b.intent||'选择品牌日常，或为一次推广单独建项目。')+'</small></div><div class="pfActions">'+act(b.logo?'编辑品牌':'上传 Logo','profile('+i+',-1)',b.logo?'pencil':'image-plus','outline')+act('新建项目','newProject()','plus','primary')+'</div></div>'+
-   '<div class="pfResources">'+[['创始人 IP','user-round'],['品牌资料','library-big'],['语料库','messages-square']].map(([t,ic],g)=>btn(t+' <small>'+b.items.filter(x=>x.g===g).length+'</small>','go('+(g+4)+')',ic)).join('')+btn('积分 <small>'+(b.base+b.paid)+'</small>','go(7)','coins')+'</div></div>'+
+   '<div class="pfResources">'+[['创始人 IP','user-round'],['品牌资料','library-big'],['语料库','messages-square']].map(([t,ic],g)=>btn(t+' <small>'+B.items.filter(x=>x.g===g).length+'</small>','go('+(g+4)+')',ic)).join('')+btn('积分 <small>'+(b.base+b.paid)+'</small>','go(7)','coins')+'</div></div>'+
    '<div class="pfSub"><h2>推广项目</h2>'+(archived?act(unseen?'收起归档':'已归档 '+archived,'toggle()','archive','bare'):'<small>各项目独立保存企划、物料与效果</small>')+'</div>'+
    '<div class="pfRows">'+row(b,-1)+ps.map((v,n)=>v.archived&&!unseen?'':row(v,n)).join('')+'</div>'+
    '<div class="pfSub"><h2>当前工作区</h2>'+btn('进入工作台','go(0)','arrow-right','bare')+'</div>'+bar()+AutoLogo.card()+
