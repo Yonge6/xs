@@ -852,3 +852,21 @@ dialog.brandExport{width:min(925px,96vw);max-height:94dvh;padding:23px 26px;bord
 .proof .beFile svg{vertical-align:middle;width:15px;height:15px;margin-right:4px}
 .proof .row>.outline{font-size:12px;padding:6px 8px}
 .proof>button{max-width:100%;overflow-wrap:anywhere}
+
+.alCard{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-radius:15px;padding:17px 19px;background:#eef5ef;border:1px solid #dbe8de;margin:0 0 20px}
+.alCard>div:not(.pfActions){display:flex;align-items:center;gap:10px;flex:1 1 auto}
+.alCard strong,.alCard small{display:block;font-size:14px}.alCard small{font-size:12px;margin-top:4px;color:#546d62}
+.alCard svg,.alRules svg{color:var(--g)}
+.alCard button{background:white}
+.alRules{padding:15px 17px;margin:14px 0;border-radius:14px;border:1px solid #dae6dd;min-width:0}
+.alRules strong{display:flex;align-items:center;gap:9px}
+.alRules label{font-size:13px;margin:8px 0 2px;min-width:0}
+.alRules>.row>select{width:auto;font-size:14px;color:var(--g);font-weight:600}
+.alRules .alFields[hidden],.alRules small[hidden]{display:none}
+.alRanges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.alRanges input{display:block;height:21px;min-width:0;padding:0;accent-color:var(--g);cursor:pointer}
+.alRanges output{color:var(--g);font-weight:600;white-space:nowrap}
+.alResult{color:#366750;display:flex;align-items:center;gap:6px;font-size:12px}
+.alResult button{font-size:12px}.alRules small{margin-top:9px;display:block}
+.alCheck{margin:12px 0 6px;font-weight:500}
+@media(max-width:620px){.alCard{padding:13px;gap:12px}.alCard .alHeader{width:100%}.alRanges{gap:8px}.alRules{padding:12px}.alRanges output{display:block}.alCard>.pfActions{width:100%}.alCard .pfActions button{flex:1}.alCard .alState>svg{display:none}}

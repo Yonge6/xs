@@ -26,6 +26,7 @@ const XS = (() => {
     try{
       await request('logout',{});
       bus?.postMessage('guest');
+      if(typeof Manager!=='undefined'){session.admin=false;session.lib=null;await init();return}
       location.replace('./');
     }catch(e){alert(e.message)}
   }
@@ -35,7 +36,7 @@ const XS = (() => {
   }
   function reset(){
     if(!confirm('清空当前浏览器中的访客资料和稿件，恢复一休案例？'))return;
-    localStorage.removeItem(guestKey);Portfolio.resetLocal();location.replace('./');
+    localStorage.removeItem(guestKey);Portfolio.resetLocal();if(typeof Manager!=='undefined')return init();location.replace('./');
   }
   async function save(data){
     if(session.admin)return request('workspace',data);

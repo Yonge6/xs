@@ -888,7 +888,8 @@ function filesPanel(j) {
     '<details class="assetPanel"><summary>私有附件 · ' +
     (j.files?.length || 0) +
     ' 个</summary><p>可多选，单个文件 ≤ 64 MB。仅管理员可下载，不会自动公开。</p><input type="file" name="deliverables" accept="image/png,image/jpeg,image/webp,video/mp4" multiple>' +
-    (j.files || []).map((f) => "<p>" + assetLink(f) + "</p>").join("") +
+    AutoLogo.uploadHint() +
+    (j.files || []).map((f) => "<p>" + assetLink(f) + AutoLogo.label(f) + "</p>").join("") +
     "</details>" +
     (j.revisions?.length
       ? '<details class="assetPanel"><summary>历史稿件 · ' +
@@ -1142,6 +1143,7 @@ function gallery() {
             BrandExport.button(f,i,j.files.indexOf(f)) +
             "</div>" +
             btn(esc(j.title), "edit(" + i + ")", "file-text") +
+            AutoLogo.label(f) +
             (f.provider?'<div class="muted" style="padding:0 4px">'+esc(f.provider)+'</div>':"")+
             "</article>",
         )
@@ -1444,7 +1446,7 @@ const Portfolio=(()=>{
    '<div class="pfResources">'+[['创始人 IP','user-round'],['品牌资料','library-big'],['语料库','messages-square']].map(([t,ic],g)=>btn(t+' <small>'+b.items.filter(x=>x.g===g).length+'</small>','go('+(g+4)+')',ic)).join('')+btn('积分 <small>'+(b.base+b.paid)+'</small>','go(7)','coins')+'</div></div>'+
    '<div class="pfSub"><h2>推广项目</h2>'+(archived?act(unseen?'收起归档':'已归档 '+archived,'toggle()','archive','bare'):'<small>各项目独立保存企划、物料与效果</small>')+'</div>'+
    '<div class="pfRows">'+row(b,-1)+ps.map((v,n)=>v.archived&&!unseen?'':row(v,n)).join('')+'</div>'+
-   '<div class="pfSub"><h2>当前工作区</h2>'+btn('进入工作台','go(0)','arrow-right','bare')+'</div>'+bar()+
+   '<div class="pfSub"><h2>当前工作区</h2>'+btn('进入工作台','go(0)','arrow-right','bare')+'</div>'+bar()+AutoLogo.card()+
    '<p class="pfFoot">'+(guest()?'访客新建的内容只保存在当前浏览器。登录后可查看自己的云端品牌。':'品牌和项目用于同一账号下的分类管理。请勿向不同客户共享管理账号。')+'</p></div>'
  }
  function fields(file){
@@ -1511,7 +1513,7 @@ const Portfolio=(()=>{
  function shelf(){
   return '<div class="pfPanel"><div class="pfTop"><div><h1>推广物料</h1><p>'+esc(fullname())+'　/　'+items().length+' 份物料</p></div><div class="pfActions">'+(sub()&&root().materials?.length?act('从品牌选用','take()','folders'):'')+act('添加物料','material()','plus','primary')+'</div></div>'+
    '<div class="pfBar">'+mark(identity(),B.name)+'<div class="pfTitle"><strong>'+esc((sub()&&!B.logo?'沿用品牌':'当前')+' Logo')+'</strong><small>'+esc(identity()?.name||'上传主标识，供当前工作区使用')+'</small></div><div class="pfActions">'+(identity()?act('下载原件','logo()','download','bare'):'')+act(identity()?'更换 Logo':'上传 Logo','profile()','image-plus')+btn('图 / 视频加 Logo','BrandExport.open()','stamp','primary')+'</div></div>'+
-   '<div class="pfFilter"><input type="search" aria-label="搜索物料" placeholder="搜索名称、标签、文案" value="'+esc(term)+'" oninput="Portfolio.search(this.value)"><select aria-label="物料类型" onchange="Portfolio.select(this.value)"><option value="">全部类型</option>'+opt(categories,filterKind)+'</select></div><div id="pfList">'+list()+'</div></div>'
+   AutoLogo.card()+'<div class="pfFilter"><input type="search" aria-label="搜索物料" placeholder="搜索名称、标签、文案" value="'+esc(term)+'" oninput="Portfolio.search(this.value)"><select aria-label="物料类型" onchange="Portfolio.select(this.value)"><option value="">全部类型</option>'+opt(categories,filterKind)+'</select></div><div id="pfList">'+list()+'</div></div>'
  }
  function refreshList(){$('#pfList').innerHTML=list();hydrate();lucide.createIcons()}
  function selector(){
@@ -1571,9 +1573,7 @@ const BrandExport=(()=>{
   return rows
  }
  function position(w,h,img,s,t,duration){
-  const scale=Math.min(w*s.width/100/img.naturalWidth,h*.42/img.naturalHeight)
-  const width=img.naturalWidth*scale,height=img.naturalHeight*scale,margin=Math.min(w,h)*s.edge/100
-  const x=[margin,(w-width)/2,w-margin-width][s.place%3],y=s.place<3?margin:h-margin-height
+  const {width,height,x,y}=LogoRules.box(w,h,img.naturalWidth,img.naturalHeight,s)
   const fade=s.tail?Math.min(1,Math.max(0,(t-Math.max(0,duration-3))/.25)):1
   return {width,height,x,y,opacity:s.opacity*fade/100}
  }
@@ -1695,7 +1695,10 @@ const BrandExport=(()=>{
    writing=true;busy=true;lock(true);q('Close').disabled=true
    try{
     const style={...prefs(),mark:q('Logo').value==='0'?'':markRef?.id||''}
-    await P.change(()=>{(scope.logoStyles??={})[format()]=style})
+    await P.change(()=>{(scope.logoStyles??={})[format()]=style
+     if(P.sub()&&scope.autoLogo?.[format()]!=='off')(scope.autoLogo??={})[format()]='on'
+    })
+    AutoLogo.update()
     status('样式已保存。下次为'+(video?'视频':'图片')+'加 Logo 时自动套用。'+(markRef?'':'本次上传的标识不保存。'))
    }catch(e){status(e.message,true)}
    finally{busy=false;writing=false;lock(false);q('Close').disabled=false}
@@ -1796,6 +1799,7 @@ const BrandExport=(()=>{
   q('Build').onclick=async()=>{
    if(!valid()||task)return
    if(video)media.pause()
+   if(source===original&&(meta.stamp||meta.key||source.logoState&&['applied','manual','existing','confirmed','review'].includes(source.logoState))&&!confirm('原件可能已有 Logo。仍要手动叠加一个新标识吗？'))return
    const operation=task=new AbortController()
    lock(true);status('正在合成…')
    try{
@@ -1826,6 +1830,7 @@ const BrandExport=(()=>{
    try{
     const info=source===original||!original&&meta.k!=null?meta:{},s=prefs()
     const file=await P.saveFile(result),brandLogo=markRef||await P.saveFile(logoFile,true)
+    file.logoState='manual';file.sha256=await AutoLogo.digest(result)
     if(B!==scope||!box.open)throw Error('工作区已切换，请重新打开。')
     const desc=places[s.place]+' · 宽度 '+s.width+'% · 不透明度 '+s.opacity+'% · 边距 '+s.edge+'%'+(video?(s.tail?' · 片尾 3 秒':' · 全程'):'')
     await P.change(()=>scope.jobs.unshift({
@@ -1840,7 +1845,7 @@ const BrandExport=(()=>{
   }
   refresh();pickLogo();if(original)pickSource(original)
  }
- return {open,
+ return {open,painter,encode,
   button:(f,i,n,label='加 Logo')=>can(f)?btn(label,'BrandExport.job('+i+','+n+')','stamp','outline'):'',
   job(i,n){const j=B.jobs[i];open(j.files[n],j)},
   draft(i){const j=B.jobs[i];open(can(j.promo?.file)&&j.promo.file.id!==j.brandLogo?.id?j.promo.file:null,j)},

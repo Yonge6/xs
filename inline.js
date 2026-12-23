@@ -17,7 +17,7 @@ function loginInline(){
  dlg.querySelector('[name=password]').focus()
 }
 function dailyScreen(){
- return '<div class="inlineDaily"><div id="daily">正在读取每日自动化…</div><div class="row"><h2>近期每日图</h2>'+btn('流量增长','go(14)','chart-no-axes-combined','outline')+'</div><div class="dayCards"></div></div>'
+ return AutoLogo.card()+'<div class="inlineDaily"><div id="daily">正在读取每日自动化…</div><div class="row"><h2>近期每日图</h2>'+btn('流量增长','go(14)','chart-no-axes-combined','outline')+'</div><div class="dayCards"></div></div>'
 }
 function renderDays(){
  const target=$('.dayCards');if(!target)return;

@@ -38,3 +38,17 @@ button.workflowRow{width:100%;justify-content:start;text-align:left}
 .dayTile strong{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}.dailyZoom{max-height:42vh;max-width:100%;margin:auto;display:block;border-radius:12px}
 @media(max-width:600px){.dayCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 10px}.inlineDaily .flowTools select{width:60%}.dayTile strong{font-size:13px}.inlineDaily .network>.link{font-size:12px;padding-right:0}.inlineDaily .flowTools{gap:4px}.inlineDaily .flowTools button{padding:6px}.inlineDaily .network{grid-template-columns:90px minmax(0,1fr) 30px}}
 @media(max-width:355px){header .spaceLink svg{display:none}header .spaceLink{padding:6px 5px}header .flex{gap:2px}}
+
+.mgPanel .pfTop h1,.mgPanel .pfTop h2{margin:0 0 4px}
+.mgTools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.mgTools button{flex:1;background:white;border:1px solid var(--line);border-radius:12px;white-space:nowrap;padding:15px 10px}
+.mgTools button:hover{background:#eff7ee}.mgTools svg{color:var(--g)}
+.mgCatalog{margin-top:18px;scroll-margin:86px}.mgCatalog input{width:min(100%,300px)}
+.mgCatalog #mgTabs{margin-bottom:15px;gap:5px}
+.mgCatalog article{display:flex;align-items:center;gap:15px;padding:12px 0;border-top:1px solid var(--line)}
+.mgCatalog article>small{white-space:nowrap}.mgCatalog article button{flex-shrink:0}
+.mgCatalog #mgMore[hidden]{display:none}
+.mgCover{display:grid;place-items:center;border-radius:8px;background:#eef3ed;width:50px;height:60px;overflow:hidden;flex-shrink:0}
+.mgCover img{width:100%;height:100%;object-fit:cover}
+.mgFilm{display:block;width:100%;max-height:40vh;background:#142722;border-radius:12px}
+@media(max-width:640px){.mgTools button{font-size:13px;padding:11px 8px}.mgCatalog article{gap:7px}.mgCatalog article>small{font-size:11px}.mgCatalog article button{font-size:12px;padding:8px}.mgCover{width:32px;height:40px}.mgCatalog button svg{display:none}.mgCatalog .pfTitle{flex:1;min-width:0}.mgCatalog .pfTitle small{font-size:11px}}

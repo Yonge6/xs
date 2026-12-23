@@ -26,6 +26,7 @@ function createDaily(root, options){
     const {rows,today,synced}=report;
     const current=rows.find(r=>r.day===today);
     const row=rows.find(r=>r.day===selected)||rows[0];
+    const logoStatus=({applied:'已自动加 Logo',existing:'已有 Logo，保留原件',disabled:'本次未启用加标'})[row?.logoState];
     const now=clock(Date.now());
     const headline=current?(current.hidden?'今日已入库 · 已隐藏':'今日已入库'):(now<'08:30'?'今日等待出图':'今日成品尚未回传');
     if(!row){root.innerHTML='<h2>一休冥想 · 每日自动化</h2><p>尚未回传记录，原任务每天 08:30 制作日图，20:30 核验发布。</p>';return}
@@ -40,7 +41,7 @@ function createDaily(root, options){
      }).join('')+'</div>':''}
      <div class="flowGrid">
       <div class="flowArt"><img src="${XS.asset(row.image)}" alt="${esc(row.title)}">
-        <div><strong>${esc(row.title)}</strong><p>${esc(row.day)} · ${row.hidden?'成品已隐藏':'已入成品库'}</p><button class="link" id="editDaily">${icon('pencil-line')}编辑成品</button></div>
+        <div><strong>${esc(row.title)}</strong><p>${esc(row.day)} · ${row.hidden?'成品已隐藏':'已入成品库'}${logoStatus?' · '+esc(logoStatus):''}</p><button class="link" id="editDaily">${icon('pencil-line')}编辑成品</button></div>
       </div>
       <div class="flowStates"><div class="rollup"><b>${esc(row.day)} · 平台回执</b><span>已核验发布 ${counts('published_verified')}/4　已排期 ${counts('scheduled_verified')}　受阻 ${counts('blocked')}</span></div>
        ${Object.entries(networks).map(([key,name])=>{
@@ -58,7 +59,7 @@ function createDaily(root, options){
     root.querySelector('#pullDaily').onclick=()=>load(true);
     root.querySelector('#editDaily').onclick=()=>{
       const item=items().find(r=>r.file.id===row.image);
-      if(item)edit(item);else location.reload();
+      if(item)edit(item);else note('日图正在同步，稍后请刷新状态。');
     };
     for(const button of root.querySelectorAll('[data-network]')){
       button.onclick=()=>{

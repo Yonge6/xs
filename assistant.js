@@ -22,7 +22,7 @@ const elem=(tag,text,cl='')=>{const e=document.createElement(tag);e.textContent=
 const button=(s,fn)=>{const b=elem('button',s);b.type='button';b.onclick=fn;return b}
 const home=()=>workspace&&typeof B!=='undefined'&&B?B:null
 const yixiu=()=>workspace?!!home()&&Portfolio.daily():!admin||!window.managedScope
-const pageId=()=>gallery?(location.hash==='#art'?16:location.hash==='#saved'?17:12):admin?18:home()?page:0
+const pageId=()=>gallery?(location.hash==='#art'?16:location.hash==='#saved'?17:12):admin?18:home()?(page===17?18:page):0
 const signed=()=>!gallery&&XS.session.admin
 const data=()=>!yixiu()?[]:gallery?all:[...(XS.session.lib?.videoArchive||[]).map(x=>({...x,video:true})),...(XS.session.lib?.dailyArtwork||[])].filter(x=>!x.hidden)
 const days=()=>data().filter(x=>!x.video)
@@ -171,7 +171,7 @@ async function resolve(k,q,pos){
  const val=n=>n==null?'暂无数据':String(n)
  const library=collect('去成品库','films'),track=to('创建追踪链接',14,3)
  if(!isY&&['art','film','copy','saved','edit'].includes(k))return answer('请在当前工作区的成品库查看附件。原始素材与文案可以在推广物料中管理。',library,to('管理物料',16))
- if(k==='spaces')return answer('进入「品牌与项目」，新建品牌或编辑品牌，即可上传 PNG、JPEG、WebP 格式的 Logo。项目可以单独更换标识。在推广物料或成品预览点「加 Logo」，可调整位置、大小和透明度，视频可选全程或片尾。生成副本后下载或存入成品库。',to('品牌与项目',15),workspace&&act('图 / 视频加 Logo',()=>BrandExport.open()),workspace&&act('编辑当前标识',()=>Portfolio.profile()),workspace&&act('新建项目',()=>Portfolio.newProject()))
+ if(k==='spaces')return answer('进入「品牌与项目」，新建品牌或编辑品牌，即可上传 PNG、JPEG、WebP 格式的 Logo。项目可以单独更换标识。在推广物料或成品预览点「加 Logo」，可调整位置、大小和透明度，视频可选全程或片尾。在「自动加 Logo」分开设置图片和视频规则，已含标识的作品跳过合成。',to('品牌与项目',15),workspace&&act('自动加 Logo',()=>AutoLogo.settings()),workspace&&act('图 / 视频加 Logo',()=>BrandExport.open()),workspace&&act('编辑当前标识',()=>Portfolio.profile()),workspace&&act('新建项目',()=>Portfolio.newProject()))
  if(k==='materials')return answer('打开推广物料，添加图片、短片、文件、文案或网址。点开物料后选择用于图文或视频。项目还可从品牌日常选用一份副本。',to('推广物料',16),workspace&&act('添加物料',()=>{go(16);Portfolio.material()}))
  if(k==='daily')return publishing(q)
  if(k==='start'){
@@ -218,7 +218,7 @@ async function resolve(k,q,pos){
  }
  if(k==='copy')return answer('打开作品，选择「复制文案和标签」或「只复制标签」。要保留原文件，用下载按钮。提供独立字幕的短片还可以下载字幕。',gallery&&list.length&&findWork(list[0]),collect('浏览短片','films'),collect('浏览日图','art'))
  if(k==='saved')return answer('点击作品上的爱心即可收藏，再按一次取消。收藏仅保存在当前浏览器。'+(gallery?'这里已经收藏 '+saved.size+' 件。':''),collect('我的收藏','saved'))
- if(k==='edit')return answer('在管理后台登录，按标题找到作品，编辑文案或取消公开展示。保存后本站同步更新，社媒原帖仍需到原平台处理。',admin?(signed()?act('搜索作品',()=>{one('#keyword').focus()}):login()):act('去成品管理',()=>{location.href='./admin.html'}),workspace&&page===13&&signed()&&act('编辑选中日图',()=>one('#editDaily')?.click()))
+ if(k==='edit')return answer('在管理后台登录，按标题找到作品，编辑文案或取消公开展示。保存后本站同步更新，社媒原帖仍需到原平台处理。',admin?(signed()?act('搜索作品',()=>{one('#keyword').focus()}):login()):to('去成品管理',17),workspace&&page===13&&signed()&&act('编辑选中日图',()=>one('#editDaily')?.click()))
  if(k==='review'){
   const pending=brand?.jobs.filter(j=>j.s===1&&!j.result)||[],old=pending.filter(j=>outdated(j)).length
   const first=pending[0]

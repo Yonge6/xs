@@ -69,7 +69,7 @@ const nav = [
     "工作区设置",
     "内容企划",
     "发布复盘",
-    "成品库","每日自动化","流量增长", "品牌与项目", "推广物料",
+    "成品库","每日自动化","流量增长", "品牌与项目", "推广物料", "管理后台",
   ],
   icons = [
     "layout-dashboard",
@@ -84,7 +84,7 @@ const nav = [
     "settings-2",
     "layers",
     "chart-no-axes-combined",
-    "gallery-horizontal-end","calendar-clock","chart-no-axes-combined", "panels-top-left", "images",
+    "gallery-horizontal-end","calendar-clock","chart-no-axes-combined", "panels-top-left", "images", "shield-check",
   ];
 const types = [
     "小红书笔记",
@@ -241,16 +241,17 @@ async function api(path,data) {
 function mountPortal(){
   const admin=XS.session.admin;
   if(page===0)growthHome();
+  if(page===17)Manager.mount();
   const header=document.querySelector('header');
   const group=header.querySelector('.flex:last-child');
   group.innerHTML='<button class="spaceMode" onclick="go(9)" title="查看保存方式">'+icon(admin?'cloud-check':'monitor')+'<span>'+(admin?'管理员 · 云端保存':'访客体验 · 本机保存')+'</span></button>'+
     btn('成品库','go(12)','gallery-horizontal-end','spaceLink')+
-    '<a class="spaceLink dark" href="admin.html">'+icon('settings-2')+'管理后台</a>'+
+    btn('管理后台','go(17)','settings-2','spaceLink dark')+
     (admin?'<button aria-label="退出登录" title="退出登录" onclick="XS.leave()">'+icon('log-out')+'</button>':'');
   header.querySelector('.mobile').setAttribute('aria-label','打开工作台菜单');
   const aside=document.querySelector('aside');
   aside.querySelector('.logo').innerHTML='<img width="39" height="39" src="mark.svg" alt=""><div>溪山文化<small>XISHAN STUDIO</small></div>';
-  aside.querySelector('.grow').insertAdjacentHTML('beforebegin','<a class="manageSide" href="admin.html">'+icon('shield-check')+'管理后台</a>');
+  aside.querySelector('.grow').insertAdjacentHTML('beforebegin',btn('管理后台','go(17)','shield-check','manageSide'+(page===17?' on':'')));
   if(page===0&&Portfolio.daily()){
     const videos=XS.session.lib.videoArchive.filter(v=>!v.hidden), art=XS.session.lib.dailyArtwork.filter(v=>!v.hidden);
     const title=document.querySelector('.hero h1');
@@ -285,7 +286,7 @@ function settings(){
   return head('工作区设置',admin?'管理账号 · 云端保存':'访客体验 · 本机保存')+
     '<div class="box"><h2>'+(admin?'管理员工作区':'体验工作区')+'</h2><p>'+
     (admin?'已保存的品牌、稿件和附件仅供登录后访问。在工作台通过审核不会自动发布。可在管理后台调整公开成品库。':'访客的资料和稿件只保存在当前浏览器，与管理员资料分开。请勿录入敏感信息。登录后使用独立云端工作区，不会自动导入访客稿件。')+
-    '</p><p class="muted">当前可用模板创作、审核和手工复盘。积分为模拟额度，未接入支付、自动投放和付费生成。</p><div class="flex"><a class="spaceLink dark" href="admin.html">'+(admin?'管理后台':'管理员登录')+'</a>'+
+    '</p><p class="muted">当前可用模板创作、审核和手工复盘。积分为模拟额度，未接入支付、自动投放和付费生成。</p><div class="flex">'+btn(admin?'管理后台':'管理员登录',admin?'go(17)':'loginInline()','shield-check','spaceLink dark')+
     (admin?btn('退出登录','XS.leave()','log-out'):btn('重置体验数据','XS.reset()','rotate-ccw'))+'</div></div>';
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('aside').classList.remove('show')});
@@ -531,7 +532,7 @@ function render() {
   releasePreviews();
   Portfolio.dispose();
   $("section").innerHTML = page===15 ? Portfolio.center() : page===16 ? Portfolio.shelf() :
-    page===13 ? dailyScreen() : page===14 ? growthScreen() : page === 12
+    page===17 ? Manager.screen() : page===13 ? dailyScreen() : page===14 ? growthScreen() : page === 12
       ? (Portfolio.daily() ? Shelf.screen() : gallery())
       : page === 10
         ? studio()
@@ -979,14 +980,8 @@ function edit(i) {
       for (const f of uploads) {
         if (!assetTypes.includes(f.type) || f.size > 64 * 1024 * 1024)
           throw Error("仅支持单个不超过 64 MB 的 PNG、JPEG、WebP 和 MP4");
-        const result = await api("asset", f);
-        saved.push({
-          id: result.id,
-          type: f.type,
-          name: f.name,
-          bytes: f.size,
-          time: now(),
-        });
+        const done=await AutoLogo.processFile(f,d.hasLogo==='on')
+        if(![...(j.files||[]),...saved].some(x=>x.sha256===done.sha256))saved.push(done)
       }
       if (saved.length) {
         j.files = [...(j.files || []), ...saved];
@@ -1118,7 +1113,7 @@ function mediaPanel(i) {
   );
   const rows = (j.renders || []).map((r, n) => [
     esc(r.provider),
-    esc(r.status),
+    esc(r.status)+(r.logoNote?'<br><small>'+esc(r.logoNote)+'</small>':''),
     r.status === "生成中"
       ? btn("查询", "poll(" + i + "," + n + ")", "refresh-cw")
       : r.link?.startsWith("https://")
@@ -1181,6 +1176,7 @@ function renderDialog(i) {
       if (r.status === "生成中") reserve(r);
       else settle(r);
       await sync();
+      if(r.status==='完成')await AutoLogo.fromProvider(j,r)
       setTimeout(() => edit(i), 0);
     },
     "确认付费调用",
@@ -1208,6 +1204,7 @@ async function poll(i, n) {
     Object.assign(r, await api("media", { provider: r.provider, id: r.task }));
     settle(r);
     await sync();
+    if(r.status==='完成')await AutoLogo.fromProvider(B.jobs[i],r)
     edit(i);
     dlg.querySelectorAll("details")[1].open = true;
     go(page);
