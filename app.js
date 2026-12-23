@@ -69,7 +69,7 @@ const nav = [
     "工作区设置",
     "内容企划",
     "发布复盘",
-    "成品库","每日自动化","流量增长", "品牌与项目", "推广物料", "管理后台",
+    "成品库","每日自动化","流量增长", "品牌与项目", "推广物料", "管理后台", "运营日历", "账号管理", "获客看板",
   ],
   icons = [
     "layout-dashboard",
@@ -84,7 +84,7 @@ const nav = [
     "settings-2",
     "layers",
     "chart-no-axes-combined",
-    "gallery-horizontal-end","calendar-clock","chart-no-axes-combined", "panels-top-left", "images", "shield-check",
+    "gallery-horizontal-end","calendar-clock","chart-no-axes-combined", "panels-top-left", "images", "shield-check", "calendar-days", "contact-round", "chart-pie",
   ];
 const types = [
     "小红书笔记",
@@ -276,6 +276,7 @@ function mountPortal(){
       lucide.createIcons();
     }).catch(()=>{slot.querySelector('small').textContent='状态暂未读取'});
   }
+  if(page===0)Ops.home()
   lucide.createIcons();
 }
 function settings(){
@@ -363,13 +364,13 @@ function go(p, pane = "daily") {
     '<div class="logo">' +
     icon("mountain-snow") +
     "<div>溪山文化<small>XISHAN CULTURE</small></div></div>" +
-    [0,15,14,16,10,3,12,13,11,1,2,4,5,6,7,8,9]
+    [0,20,18,15,14,16,10,3,12,13,11,1,2,4,5,6,19,7,8,9]
       .map(
         (i) =>
           (({
             1: "<label>单篇创作</label>",
             4: "<label>品牌资产</label>",
-            7: "<label>运营管理</label>",
+            19: "<label>运营管理</label>",
           })[i] || "") +
           btn(nav[i], "go(" + i + ")", icons[i], page === i ? "on" : ""),
       )
@@ -525,11 +526,11 @@ function landscape() {
   }
 }
 function render() {
-  stopInlineDaily();Shelf.dispose();
+  stopInlineDaily();Shelf.dispose();Ops.stop();
   releasePreviews();
   Portfolio.dispose();
   $("section").innerHTML = page===15 ? Portfolio.center() : page===16 ? Portfolio.shelf() :
-    page===17 ? Manager.screen() : page===13 ? dailyScreen() : page===14 ? growthScreen() : page === 12
+    page>=18 ? Ops.screen() : page===17 ? Manager.screen() : page===13 ? dailyScreen() : page===14 ? growthScreen() : page === 12
       ? (Portfolio.daily() ? Shelf.screen() : gallery())
       : page === 10
         ? studio()
@@ -570,6 +571,7 @@ function render() {
                       : settings();
   if (page === 8 && $("[name=tier]")) calcInit();
   if (page === 10 && studioDraft) bindStudio();
+  if(page>=18)Ops.mount();else if([11,13,17].includes(page))Ops.prepare();
   if(page===13)startInlineDaily();
   if(page===14)mountGrowth();
   if(page===12&&Portfolio.daily()) Shelf.mount();else if(page===12)loadPreviews();

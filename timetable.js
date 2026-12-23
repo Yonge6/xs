@@ -27,7 +27,7 @@ globalThis.TimePlan=(()=>{
   const targets=p.targets.map(v=>{
    const handle=account(v?.account)
    need(v&&Object.hasOwn(platforms,v.platform)&&/^[\p{L}\p{M}\p{N}._\-· ()（）]{1,80}$/u.test(handle)&&/[\p{L}\p{N}]/u.test(handle),'请填写真实账号 ID 或可核验的账号名，不填网址、密码或登录凭证。')
-   const key=v.platform+'/'+handle.toLowerCase()
+   const key=v.platform+'/'+handle.normalize('NFKC').toLowerCase()
    need(!seen.has(key),'同一个平台账号只能选一次。');seen.add(key)
    need(v.at===''||proper(v.at),'请检查账号的发布时间。')
    return {account:handle,platform:v.platform,at:v.at}
@@ -60,5 +60,33 @@ globalThis.TimePlan=(()=>{
   const prefix=p.freq==='weekly'?'每周'+p.days.slice().sort((a,b)=>(a||7)-(b||7)).map(i=>weekdays[i]).join('、'):p.freq==='hours'?'每 '+p.interval+' 小时':p.freq==='gap'?'每 '+p.interval+' 天':'每天'
   return prefix+' · '+p.times.join('、')+(p.freq==='hours'?' 起':'')
  }
- return {day,start,clock,proper,weekdays,media,names,platforms,defaults,kind,checked,next,publishAt,summary,DAY}
+ const separation=30*60000
+ const key=t=>t.platform+'/'+account(t.account).normalize('NFKC').toLowerCase()
+ function identity(t){
+  const a=account(t?.account)
+  if(!Object.hasOwn(platforms,t?.platform)||!/^[(（）)\p{L}\p{M}\p{N}._ ·-]{1,80}$/u.test(a)||!/[\p{L}\p{N}]/u.test(a))throw Object.assign(Error('请核对平台和账号 ID。'),{status:400})
+  return {platform:t.platform,account:a}
+ }
+ // Keep already submitted times fixed. Resolve later collisions in chronological order.
+ function spread(entries,fixed=[]){
+  const slots=new Map(),last=new Map()
+  for(const f of fixed){
+   const id=key(f)
+   if(!slots.has(id))slots.set(id,[])
+   slots.get(id).push(f.due)
+  }
+  for(const times of slots.values())times.sort((a,b)=>a-b)
+  for(const t of entries.slice().sort((a,b)=>a.due-b.due||a.created-b.created)){
+   const id=key(t)
+   let due=Math.max(t.due,(last.get(id)??-Infinity)+separation)
+   for(const v of slots.get(id)||[]){
+    if(v>=due+separation)break
+    if(v+separation>due)due=v+separation
+   }
+   if(t.deadline&&due>=t.deadline){t.conflict=true;continue}
+   last.set(id,due);t.due=due
+  }
+  return entries
+ }
+ return {key,identity,spread,separation,day,start,clock,proper,weekdays,media,names,platforms,defaults,kind,checked,next,publishAt,summary,DAY}
 })()

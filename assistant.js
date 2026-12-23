@@ -50,6 +50,9 @@ const findWork=item=>act('查看「'+item.title+'」',()=>{
  }else location.href='./?work='+encodeURIComponent(item.file.id)+'#'+category
 })
 const labels={
+ calendarOps:['哪些任务需要错峰？','运营日历 未来一周 跨品牌 时间冲突 日程 任务错峰'],
+ socialOps:['如何核对发布账号？','账号管理 授权过期 停用平台账号 登录身份 账号绑定'],
+ dashboardOps:['怎么看获客成本？','获客看板 获客成本 点击转化率 渠道转化排行'],
  spaces:['怎么上传品牌 Logo？','logo 标志 图标 更换logo 添加项目 品牌切换 新建品牌 上传标识 创建项目 切换项目 多品牌 品牌管理'],
  materials:['怎么复用推广物料？','物料 推广素材 上传海报 项目图片 物料库 复用素材 项目材料'],
  start:['第一步做什么？','先做什么 我该先做什么 今天先做啥 开始 第一次使用 从哪里开始 新手 教程 操作 下一步 你好 你是谁 你能帮我做什么 怎么用 开始使用 帮助 今天做什么 如何使用本页'],
@@ -85,6 +88,9 @@ const perPage=[
  gallery?['art','copy','film','saved']:['materials','spaces','post','plan'],['saved','art','film','copy'],['edit','daily','account','growth']
 ]
 const contexts=()=>{let picks=perPage[pageId()]||perPage[0]
+ if(workspace&&page===18)picks=['calendarOps','daily','socialOps','dashboardOps']
+ if(workspace&&page===19)picks=['socialOps','calendarOps','daily','account']
+ if(workspace&&page===20)picks=['dashboardOps','links','result','growth']
  if(admin&&!yixiu())picks=['spaces','materials','review','account']
  if(workspace&&pageId()===12&&!yixiu())picks=['review','materials','post','video']
  if(pageId()===14){const v=['获客概览','SEO 选题','GEO 引用','渠道转化','网站检查'].indexOf(one('.gTabs .on')?.textContent)
@@ -97,9 +103,9 @@ const topicPaths=[
  'M4 20l1-5L16 4q2-2 4 0t0 4L9 19zM14 6l4 4M5 15l4 4',
  'M5 4h14v16H5zM9 9h6M9 13h2m1 3 2 2 5-6'
 ]
-const names={spaces:'品牌项目',materials:'推广物料',growth:'流量增长',daily:'每日发布',plan:'创作企划',review:'稿件审核',seo:'搜索选题',geo:'AI 引用',art:'每日一图',film:'创意短片',saved:'我的收藏',copy:'文案标签',brand:'品牌资料',founder:'创始人 IP',corpus:'语料整理',post:'写图文',video:'做视频',account:'账号设置',links:'渠道追踪',edit:'成品管理',audit:'网站检查',credits:'剩余积分',plans:'套餐区别',result:'发布复盘',start:'新手指南'}
+const names={calendarOps:'运营日历',socialOps:'账号管理',dashboardOps:'获客看板',spaces:'品牌项目',materials:'推广物料',growth:'流量增长',daily:'每日发布',plan:'创作企划',review:'稿件审核',seo:'搜索选题',geo:'AI 引用',art:'每日一图',film:'创意短片',saved:'我的收藏',copy:'文案标签',brand:'品牌资料',founder:'创始人 IP',corpus:'语料整理',post:'写图文',video:'做视频',account:'账号设置',links:'渠道追踪',edit:'成品管理',audit:'网站检查',credits:'剩余积分',plans:'套餐区别',result:'发布复盘',start:'新手指南'}
 const pictures={copy:'M8 8h12v13H8zM15 5V3H4v13h1M11 12h6M11 16h4',credits:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',art:'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5M15 9a1.3 1.3 0 1 0 .1 0',film:'M4 6h12v12H4zM16 10l5-3v10l-5-3',saved:'M12 20L4 12Q0 3 8 4L12 7L16 4Q24 3 20 12Z',seo:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',links:'M9 15l6-6M6 12L4 14a4 4 0 0 0 6 6l3-3m5-5 2-2a4 4 0 0 0-6-6l-3 3',brand:'M3 5h7l2 3h9v12H3z',account:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 20q1-10 8-8t8 8',geo:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z'}
-Object.assign(pictures,{growth:topicPaths[0],daily:topicPaths[1],plan:topicPaths[2],review:topicPaths[3]})
+Object.assign(pictures,{calendarOps:topicPaths[1],socialOps:topicPaths[3],dashboardOps:topicPaths[0],growth:topicPaths[0],daily:topicPaths[1],plan:topicPaths[2],review:topicPaths[3]})
 // Character n-gram TF-IDF nearest-neighbour classifier; explicit mentions and the active page disambiguate short questions.
 const norm=s=>String(s).toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'').replace(/(请问|帮我|怎样|怎么|一下|如何|可以|什么|的|吗|呢|了|我想|我要|帮忙)/g,'')
 function grams(s){
@@ -174,6 +180,9 @@ async function resolve(k,q,pos){
  if(!isY&&['art','film','copy','saved','edit'].includes(k))return answer('请在当前工作区的成品库查看附件。原始素材与文案可以在推广物料中管理。',library,to('管理物料',16))
  if(k==='spaces')return answer('进入「品牌与项目」，新建品牌或编辑品牌，即可上传 PNG、JPEG、WebP 格式的 Logo。项目可以单独更换标识。在推广物料或成品预览点「加 Logo」，可调整位置、大小和透明度，视频可选全程或片尾。在「自动加 Logo」分开设置图片和视频规则，已含标识的作品跳过合成。',to('品牌与项目',15),workspace&&act('自动加 Logo',()=>AutoLogo.settings()),workspace&&act('图 / 视频加 Logo',()=>BrandExport.open()),workspace&&act('编辑当前标识',()=>Portfolio.profile()),workspace&&act('新建项目',()=>Portfolio.newProject()))
  if(k==='materials')return answer('打开推广物料，添加图片、短片、文件、文案或网址。点开物料后选择用于图文或视频。项目还可从品牌日常选用一份副本。',to('推广物料',16),workspace&&act('添加物料',()=>{go(16);Portfolio.material()}))
+ if(k==='calendarOps')return answer('运营日历可按工作区和任务类型筛选。相同平台、相同账号的自定义发布至少间隔 30 分钟，点击日期可以查看原时刻和错峰安排。',to('打开运营日历',18),to('设置计划',13))
+ if(k==='socialOps')return answer('先在账号管理中选择品牌或项目，登记平台、账号 ID 和授权截止日，再到发布计划中选用。登记不会代你登录，执行前仍要核对实际账号。',to('查看账号',19),to('设置计划',13))
+ if(k==='dashboardOps')return answer('在发布复盘里为各账号分别填写点击量、转化量和成本。获客看板只用同时有成本和转化数据的记录计算单次转化成本。选择相同的推广目标与观察窗口再比较。',to('打开获客看板',20),to('分账号复盘',11))
  if(k==='daily')return publishing(q)
  if(k==='start'){
   if(pageId()!==0)return resolve(contexts()[0],q,0)
@@ -287,6 +296,8 @@ function rotate(){
  label.classList.remove('swap');void label.offsetWidth;label.classList.add('swap')
 }
 function update(){
+ host.toggleAttribute('compact',workspace&&[0,11,13,17,18,19,20].includes(page))
+ launch.title='打开溪山 AI 助手'
  const key=JSON.stringify([signed(),workspace&&home()?Portfolio.scopeKey():-1,name()])
  const screen=pageId()+'-'+pageLabel()
  if(stateKey!==key||screenKey!==screen){
@@ -317,6 +328,9 @@ async function ask(q,kind){
  if(!kind&&/积分|余额/.test(q))k='credits'
  if(!kind&&/物料/.test(q))k='materials'
  if(!kind&&/logo|品牌标识|新建项目|切换项目|多品牌/i.test(q))k='spaces'
+ if(!kind&&/运营日历|错峰|时间冲突/.test(q))k='calendarOps'
+ if(!kind&&/账号管理|发布账号|绑定账号|账号授权/.test(q))k='socialOps'
+ if(!kind&&/获客成本|获客看板|点击转化率/.test(q))k='dashboardOps'
  const recorded=!kind&&(!k||k==='corpus'||(k==='copy'&&!gallery&&!/复制|下载字幕|下载原图/.test(q)))?retrieveFAQ(q):null
  if(k==='revise'){variant++;k=lastTopic||contexts()[0]}else variant=0
  lastTopic=k

@@ -26,6 +26,7 @@ function jobTag(j) {
   return tag(states[j.s], ["gray", "warn", "", "warn"][j.s]);
 }
 function nextAction(j, i) {
+  if(j.destinations?.length&&(j.result||j.s===2))return btn("分账号登记 "+(j.publications?.length||0)+"/"+j.destinations.length,"logResult("+i+")","list-checks");
   if (j.result) return btn("更新数据", "logResult(" + i + ")", "chart-column");
   if (outdated(j)) return btn("复核资料", "edit(" + i + ")", "file-warning");
   if (j.s === 2)
@@ -578,9 +579,10 @@ function showReview(i) {
   reviewFilter = B.campaigns[i].uid;
   go(11);
 }
-function logResult(i) {
-  const j = B.jobs[i],
-    r = j.result || {};
+function logResult(i, target=-1) {
+  const j=B.jobs[i], destinations=j.destinations||[]
+  if(destinations.length && target===-1)return Ops.selectReceipt(i)
+  const dest=destinations[target], r=dest?(Ops.result(j,dest)||{}):j.result||{};
   if (!j.result && (j.s !== 2 || outdated(j)))
     return alert("请先核对资料并通过审核。");
   modal(
@@ -588,7 +590,7 @@ function logResult(i) {
     "<p>" +
       esc(j.title) +
       '</p><p class="notice">仅记录实际发布情况，不会代发。数据按同一发布时间窗口累计填写，重复保存将更新原记录。</p>' +
-      (j.campaign||j.growthId
+      (dest ? '<div class="notice">'+esc(TimePlan.platforms[dest.platform]+' @'+dest.account)+'</div>'+field('goal','观察指标',r.goal||Portfolio.purpose(),goals) : j.campaign || j.growthId
         ? "<h3>" + esc(j.platform + " · " + j.goal) + "</h3>"
         : '<div class="grid two">' +
           field("platform", "平台", r.platform, channelsList) +
@@ -608,6 +610,7 @@ function logResult(i) {
       field("link", "作品链接或平台记录编号", r.link, "text", true) +
       '<div class="grid two" id="numbers">' +
       field("views", "曝光或播放量", r.views, "number") +
+      field("clicks", "链接点击量", r.clicks, "number") +
       field("leads", "有效咨询数", r.leads, "number") +
       field("orders", "成交订单数", r.orders, "number") +
       field("visits", "到店预约数", r.visits, "number") +
@@ -618,35 +621,50 @@ function logResult(i) {
       field("spend", "制作与投放成本（元）", r.spend, "number") +
       "</div>" +
       field("lesson", "观察与下一轮调整", r.lesson) +
-      (j.result ? btn("撤销登记", "undoLog(" + i + ")", "undo-2") : ""),
+      (r.link && !r.verified ? btn("撤销登记", "undoLog(" + i + "," + target + ")", "undo-2") : ""),
     async (d) => {
+      if(Object.keys(d).some(k=>['views','clicks','leads','orders','visits','listens','installs','subscriptions','minutes','spend'].includes(k)&&d[k]!==''&&(!Number.isFinite(+d[k])||+d[k]<0||+d[k]>1e12)))throw Error('请核对数据范围。')
       if (d.day > today()) throw Error("不能登记未来的发布。");
       if (
         !d.link.trim() ||
-        B.jobs.some((x) => x !== j && x.result?.link === d.link.trim())
+        B.jobs.some(x=>(x.publications||[x.result]).some(v=>v && v!==r && v.link===d.link.trim()))
       )
         throw Error("请使用不同的作品链接或记录编号。");
       const goal = j.goal || d.goal;
       if (d.period !== "待回填" && (!d.views || !d[metricKey(goal)]))
         throw Error("请填写曝光量和对应的观察指标，确实为零时填 0。");
-      j.result = {
+      const entry = {
         ...d,
         link: d.link.trim(),
         goal,
-        platform: j.platform || d.platform,
+        platform: dest?TimePlan.platforms[dest.platform]:j.platform||d.platform,
+        ...(dest?{platformCode:dest.platform,account:dest.account,verified:!!r.verified}:{})
       };
-      j.time = now();
-      await sync();
+      if(r.verified&&r.link!==entry.link)throw Error('自动核验的发布链接不能更换。')
+      const apply=()=>{
+        if(dest)j.publications=[...(j.publications||[]).filter(v=>v!==r),entry]
+        j.result=dest?j.publications[0]:entry
+        j.time=now()
+      }
+      if(dest)await Portfolio.change(apply)
+      else{apply();await sync()}
     },
     "保存记录",
   );
+  if(r.verified)dlg.querySelector('[name=link]').readOnly=true
   dlg.querySelector("[name=day]").max = today();
   dlg.querySelectorAll("input[type=number]").forEach((x) => {
     x.min = 0;
     x.step = x.name === "spend" ? 0.01 : 1;
   });
 }
-async function undoLog(i) {
+async function undoLog(i,target=-1) {
+  if(target!==-1){
+    const j=B.jobs[i],r=Ops.result(j,j.destinations[target])
+    if(!r||r.verified||!confirm('仅撤销该账号的手工登记，不会重发。继续？'))return
+    await Portfolio.change(()=>{j.publications=j.publications.filter(x=>x!==r);j.result=j.publications[0]})
+    dlg.close();go(page);return
+  }
   if (!confirm("仅移除工作区发布记录和效果数据，不改变平台上的作品。继续？"))
     return;
   delete B.jobs[i].result;
@@ -735,7 +753,7 @@ function reviewPage() {
   const a = B.jobs.filter((j) => !c || j.campaign === c.uid);
   return (
     '<div class="row"><div>' +
-    head("发布复盘", "先审核稿件，再手动登记发布与效果。") +
+    head("发布复盘", "按账号核对发布记录，分别补充点击、转化与成本。") +
     (typeof Schedules!=="undefined" ? btn("查看每日自动化","go(13)","calendar-clock","outline") : "") +
     "</div>" +
     btn("新建企划", "startStudio()", "plus", "primary") +
@@ -784,9 +802,10 @@ function reviewPage() {
         ];
       }),
     ) +
-    compare(a)
+    compare(publicationRows(a))
   );
 }
+function publicationRows(a){return a.flatMap(j=>j.publications?.length?j.publications.map(result=>({...j,result})):[j])}
 function exportReview() {
   const a = B.jobs.filter((j) => !reviewFilter || j.campaign === reviewFilter);
   const out = [
@@ -795,7 +814,7 @@ function exportReview() {
       "形式",
       "版本",
       "审核",
-      "平台",
+      "平台","账号","链接点击",
       "流量",
       "发布日",
       "记录编号",
@@ -812,14 +831,14 @@ function exportReview() {
       "观察指标",
       "下轮建议",
     ],
-    ...a.map((j) => {
+    ...publicationRows(a).map((j) => {
       const r = j.result || {};
       return [
         j.title,
         (j.growthId?'搜索落地页':j.creative?'创意短片':types[j.k]),
         j.variant,
         states[j.s],
-        r.platform || j.platform,
+        r.platform || j.platform,r.account,r.clicks,
         r.traffic,
         r.day,
         r.link,

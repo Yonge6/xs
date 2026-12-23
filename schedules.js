@@ -3,7 +3,7 @@ const Schedules=(()=>{
  const T=TimePlan, P=Portfolio
  const freq={daily:'每天',weekly:'每周指定日',gap:'每隔几天',hours:'每隔几小时'}
  const policy={archive:'仅存成品库',review:'审核通过后发布',auto:'自动发布'}
- const labels={queued:'待执行',working:'执行中',waiting:'待成品',planned:'等待发布',approval:'等待审核',published:'已核验发布',expired:'已过期',done:'已入库',blocked:'受阻',cancelled:'已取消',uncertain:'待人工核验'}
+ const labels={recorded:'手动登记',queued:'待执行',working:'执行中',waiting:'待成品',planned:'等待发布',approval:'等待审核',published:'已核验发布',expired:'已过期',done:'已入库',blocked:'受阻',cancelled:'已取消',uncertain:'待人工核验'}
  const iconFor=k=>k==='image'?'images':'clapperboard'
  const get=k=>B.routines?.[k]||T.defaults(k,P.daily())
  const legacy=k=>get(k).mode==='legacy'
@@ -28,12 +28,12 @@ const Schedules=(()=>{
    '<div class="spMain">'+esc(mode==='off'?'暂未启用':brief(k,p))+'</div><div class="spMeta">'+esc(mode==='off'?'设置频率、时间与平台账号':accounts(k,p))+'</div>'+
    (target.length?'<ul class="spTargets">'+target.map(t=>'<li><span>'+esc(name(t))+'</span><small>'+esc(t.at||'就绪后')+'</small></li>').join('')+'</ul>':'')+
    '<div class="spNext">'+(on?'接下来　'+upcoming.map(t=>'<time>'+short(t)+'</time>').join(' '):old?image?'按现有一休日图流程执行':'Gemini · 延续原任务周期':image?'可设置每天多个出图时间':'支持按小时循环和每周指定日')+'</div>'+
-   '<div class="pfActions">'+btn((mode==='off'?'设置':'编辑')+T.names[k]+'计划',"Schedules.edit('"+k+"')",'sliders-horizontal','outline')+(mode!=='off'?btn('暂停',"Schedules.pause('"+k+"')",'pause','bare'):'')+'</div></article>'
+   '<div class="pfActions">'+btn((mode==='off'?'设置':'编辑')+T.names[k]+'计划',"Schedules.edit('"+k+"')",'sliders-horizontal','outline')+(mode!=='off'?btn(signed()?'暂停':'模拟暂停',"Schedules.pause('"+k+"')",'pause','bare'):'')+'</div></article>'
  }
  function panel(compact=false){
   const title=compact?'<h2>每日自动化</h2>':'<h1>每日自动化</h1>'
   return '<div class="spPanel"><div class="pfTop"><div>'+title+'<small>'+esc(P.fullname())+'　/　北京时间 · UTC+8</small></div><div class="pfActions">'+
-   (compact?btn('全部计划','go(13)','calendar-days','outline'):btn('品牌与项目','go(15)','layout-grid','outline'))+
+   btn('运营日历','go(18)','calendar-days','outline')+btn('账号管理','go(19)','contact-round','outline')+(compact?btn('全部计划','go(13)','calendar-days','outline'):btn('品牌与项目','go(15)','layout-grid','outline'))+
    (!signed()&&!P.daily()?btn('管理员登录','loginInline()','lock-keyhole','primary'):'')+'</div></div>'+
    '<div class="spPair">'+T.media.map(card).join('')+'</div>'+
    '<p class="spHelp">'+(signed()?'云端按北京时间排队。首次启用自定义计划请提前 5 小时设置，Mac 在线接入后每 15 分钟检查。账号不符会停止，超过计划时间 6 小时不补发。':'访客计划只在当前浏览器预览，不会触发制作或发布。登录管理员账号后可设置云端计划。')+'</p>'+
@@ -50,7 +50,7 @@ const Schedules=(()=>{
     (ix>=0?btn('查看稿件','edit('+ix+')','file-text','bare'):'')+
     (cancel?btn('取消任务',"Schedules.cancel('"+r.id+"')",'x','bare'):'')+'</div>'+
     (r.note?'<p>'+esc(r.note)+'</p>':'')+
-    r.targets.map(t=>'<div class="spRow spReceipt"><span>'+esc(name(t))+'</span><small>'+esc(t.at?short(t.due):'成品就绪后')+'</small>'+status(t.state)+(t.note?'<small>'+esc(t.note)+'</small>':'')+(t.url?'<button type="button" onclick="Schedules.copyLink(this)" data-link="'+esc(t.url)+'">复制原帖链接</button>':'')+'</div>').join('')+'</div>'
+    r.targets.map(t=>'<div class="spRow spReceipt"><span>'+esc(name(t))+'</span><small>'+esc(t.at?short(t.due)+(t.requested?' · 错峰':''):t.requested?short(t.due)+' · 错峰':'成品就绪后')+'</small>'+status(t.state)+(t.note?'<small>'+esc(t.note)+'</small>':'')+(t.url?'<button type="button" onclick="Schedules.copyLink(this)" data-link="'+esc(t.url)+'">复制原帖链接</button>':'')+'</div>').join('')+'</div>'
   }).join(''):'<p class="spHelp">'+(!signed()?'本机预览不会产生执行记录。':P.daily()?'自定义任务执行后会显示在这里。原有日图的回执保留在下方。':'计划生效后，在这里查看每个账号的执行结果。')+'</p>')
  }
  async function copyLink(el){
@@ -110,8 +110,8 @@ const Schedules=(()=>{
     }catch{inlineNotice('未读取到原平台账号，请检查登录状态。');return}
    }
   }
-  const inherited=T.media.flatMap(v=>get(v).targets||[])
-  const reuse=[...new Map(inherited.map(t=>[name(t),t])).values()]
+  const inherited=[...(B.socialAccounts||[]),...T.media.flatMap(v=>get(v).targets||[])].filter(t=>!Ops.blocked(B,t))
+  const reuse=[...new Map(inherited.map(t=>[T.key(t),t])).values()]
   modal(title+'计划','<div class="spEditor"><div class="spRow"><strong>'+esc(P.fullname())+'</strong><small>北京时间</small></div>'+
    '<label>运行方式<select name="mode">'+opts({on:'按以下计划执行',off:'关闭',...(main?{legacy:'沿用一休原有任务'}:{})},'on')+'</select></label>'+
    '<div id="spCustom"><div class="grid two"><label>频率<select name="freq">'+opts(freq,p.freq)+'</select></label><label>开始日期<input type="date" name="start" value="'+esc(p.start)+'"></label></div>'+
@@ -122,7 +122,7 @@ const Schedules=(()=>{
    '<label>发布方式<select name="publish">'+opts(policy,p.publish)+'</select></label>'+
    '<div id="spWhere"><div id="spTargets">'+p.targets.map(targetRow).join('')+'</div><div class="pfActions"><button type="button" class="outline" id="spAddAccount">'+icon('plus')+'添加账号</button>'+
    (reuse.length?'<select id="spReuse"><option value="">从本工作区选用</option>'+reuse.map((t,i)=>option(''+i,name(t),'')).join('')+'</select>':'')+'</div>'+
-   '<p class="spHelp">时间留空时就绪后发布。若发布时间早于生成时间，顺延至次日。同平台可绑定多个账号，只填可核验的账号名或 ID。填写账号不会自动登录平台。</p>'+
+   '<p class="spHelp">时间留空时就绪后发布。若发布时间早于生成时间，顺延至次日。同平台可绑定多个账号，只填可核验的账号名或 ID。填写账号不会自动登录平台。同平台同账号按至少 30 分钟错峰，跨品牌共享。</p>'+
    '<label class="spConsent"><input type="checkbox" name="consent"> '+(signed()?'确认已授权以上账号按本计划发布，执行时须核对登录身份。':'我了解访客计划只做预览，不会实际发布。')+'</label></div>'+
    '<div id="spPreview" role="status"></div></div><p class="spHelp" id="spNotice"></p></div>',async()=>{
     const mode=q('mode').value
@@ -131,6 +131,7 @@ const Schedules=(()=>{
     else if(mode==='off')rule={...current,mode:'off'}
     else{
      rule=read()
+     if(rule.targets.some(t=>Ops.blocked(B,t)))throw Error('账号已停用或授权到期，请先到账号管理核对。')
      if(rule.publish!=='archive'&&!q('consent').checked)throw Error('请核对发布账号和授权。')
      if(rule.publish==='auto'&&signed()&&!confirm('确认将「'+P.fullname()+'」的新'+title+'自动发布至 '+rule.targets.map(name).join('、')+'？发布前不再逐篇审批。'))throw Error('尚未确认自动发布。')
     }
@@ -138,6 +139,7 @@ const Schedules=(()=>{
     await store(k,rule)
    },signed()?'保存计划':'保存本机预览')
   dlg.classList.add('spDialog')
+  dlg.querySelector('.row button')?.setAttribute('aria-label','关闭计划编辑')
   dlg.addEventListener('close',()=>dlg.classList.remove('spDialog'),{once:true})
   const q=n=>dlg.querySelector('[name="'+n+'"]'),id=n=>dlg.querySelector('#sp'+n),all=s=>[...dlg.querySelectorAll(s)]
   function read(){
@@ -156,12 +158,12 @@ const Schedules=(()=>{
    id('AddTime').hidden=f==='hours'
    all('.spTime').forEach((el,i)=>{el.hidden=f==='hours'&&i>0;el.querySelector('button').hidden=f==='hours'||all('.spTime').length===1})
    if(external&&!all('.spTarget').length&&q('publish').value!== 'archive')id('Targets').innerHTML=targetRow()
-   id('Notice').textContent=m==='off'?'关闭后停止新任务，平台已排期内容不会撤回。':m==='legacy'?'恢复原任务和原账号，已排期内容不会撤回。':(wasOld?'保存后立即停用该类型的原任务，已在平台排期的内容不受影响。':'')+'只执行保存后的时点，不补发旧内容。修改计划会取消未执行的旧任务。'
+   id('Notice').textContent=!signed()?'访客修改仅供本机预览，不影响线上排期。':m==='off'?'关闭后停止新任务，平台已排期内容不会撤回。':m==='legacy'?'恢复原任务和原账号，已排期内容不会撤回。':(wasOld?'保存后立即停用该类型的原任务，已在平台排期的内容不受影响。':'')+'只执行保存后的时点，不补发旧内容。修改计划会取消未执行的旧任务。'
    try{
     const plan=read()
     const next=T.next(plan,Date.now()+1)
-    const first=next[0],assignments=plan.targets.map(t=>name(t)+' · '+(t.at?short(T.publishAt(first,t.at)):'就绪后'))
-    id('Preview').textContent='接下来生成　'+next.map(short).join('　/　')+(assignments.length?'\n首份发布安排　'+assignments.join('　/　'):'')
+    const assignments=Ops.preview(k,plan,next)
+    id('Preview').textContent='接下来生成　'+next.map(short).join('　/　')+(assignments.length?'\n发布预览　'+assignments.join('　/　'):'')
    }catch(e){id('Preview').textContent=e.message}
    lucide.createIcons({root:dlg})
   }
