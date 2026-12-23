@@ -10,9 +10,9 @@ const examples=[
 const tabs=['获客概览','SEO 选题','GEO 引用','渠道转化','网站检查'];
 const shortDate=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10)
 const back=n=>new Date(Date.now()+8*3600000-n*86400000).toISOString().slice(0,10)
-const first=()=>S.active===0;
+const first=()=>Portfolio.daily();
 let view=0,owner=null,analytics=null,audit=null;
-function state(){return B.growth?structuredClone(B.growth):{site:first()?homeUrl:'',goal:first()?'免费试听':'有效咨询',topics:first()?structuredClone(examples):[],checks:[],links:[],search:null}}
+function state(){return B.growth?structuredClone(B.growth):{site:Portfolio.site(),goal:Portfolio.purpose(),topics:first()?structuredClone(examples):[],checks:[],links:[],search:null}}
 function format(n){return Number.isFinite(n)?n.toLocaleString('zh-CN'):'—'}
 function percent(n,d){return Number.isFinite(n)&&d>0?(100*n/d).toFixed(1)+'%':'—'}
 function validUrl(s,site){
@@ -43,7 +43,7 @@ function home(){
 function screen(){
  if(owner!==B){view=0;owner=B}
  const d=state()
- return '<div class="growth"><div class="gHead"><div><h1>流量增长</h1><p>'+esc(B.name)+'　/　'+esc(d.site?new URL(d.site).hostname:'未设置落地站点')+'　/　目标 · '+esc(d.goal)+'</p></div><div class="flex">'+(!XS.session.admin&&first()&&XS.session.online?btn('登录查看实绩','loginInline()','lock-keyhole','outline'):'')+action('增长目标','configure()','settings-2')+'</div></div><div class="gTabs" role="navigation" aria-label="增长模块"></div><div class="gContent"></div></div>'
+ return '<div class="growth"><div class="gHead"><div><h1>流量增长</h1><p>'+esc(Portfolio.fullname())+'　/　'+esc(d.site?new URL(d.site).hostname:'未设置落地站点')+'　/　目标 · '+esc(d.goal)+'</p></div><div class="flex">'+(!XS.session.admin&&first()&&XS.session.online?btn('登录查看实绩','loginInline()','lock-keyhole','outline'):'')+action('增长目标','configure()','settings-2')+'</div></div><div class="gTabs" role="navigation" aria-label="增长模块"></div><div class="gContent"></div></div>'
 }
 async function mount(){
  draw()
@@ -62,7 +62,7 @@ function draw(){
 }
 function configure(){
  const d=state()
- modal('设置获客目标',field('url','客户公开官网',d.site,'url',true)+field('goal','核心转化目标',d.goal,goals)+sub('每个品牌单独保存。客户官网承接搜索访问，工作台和后台保持私有。'),async v=>{
+ modal('设置获客目标',field('url','客户公开官网',d.site,'url',true)+field('goal','核心转化目标',d.goal,goals)+sub('当前品牌或项目独立保存。客户官网承接搜索访问，工作台和后台保持私有。'),async v=>{
   const url=new URL(validUrl(v.url)).origin
   if(first()&&url!==homeUrl)throw Error('一休样例绑定一休官网，请为其他客户新建品牌。')
   if(d.site&&d.site!==url&&(d.links.length||d.topics.length))throw Error('此品牌已关联落地页，请为其他站点新建品牌。')
@@ -81,12 +81,12 @@ function overview(d){
  const jobs=B.jobs.filter(j=>j.growthId)
  const summary=live?tiles([['网站用户',format(m.users),'GA4 · 去重用户'],['访问会话',format(m.sessions),'一次访问可多次播放'],['开始试听',format(m.listeners)+' 人',format(m.plays)+' 次播放开始'],['下载入口点击',format(m.downloads),'仅网站点击，非安装量']]):
  tiles([['搜索点击',format(clicks),'来自搜索报表'],['官网引用',checks.length?refs.length+' / '+checks.length:'—','人工实测样本'],['搜索稿件',jobs.length,'已通过 '+jobs.filter(x=>x.s===2).length+' 份'],['追踪链接',d.links.length,'按平台与内容区分']])
- const subtitle=live?'一休官网 · GA4　'+m.from+' 至 '+m.to+(m.partial?' · 存在抽样或阈值限制':''):first()?(XS.session.admin?'运营快照暂未读取，缺失值保留为空。':'访客体验 · 官网运营数据仅管理员可见。'):'请先设定客户官网与转化目标，再导入搜索报告或创建选题。'
+ const subtitle=live?'一休官网 · GA4　'+m.from+' 至 '+m.to+(m.partial?' · 存在抽样或阈值限制':''):first()?(XS.session.admin?'运营快照暂未读取，缺失值保留为空。':'访客体验 · 官网运营数据仅管理员可见。'):d.site?'已设置官网与转化目标，可导入搜索报告或创建选题。':'请先设定客户官网与转化目标，再导入搜索报告或创建选题。'
  const best=d.search?.rows.filter(r=>r.impressions>0).sort((a,b)=>(b.impressions-b.clicks)-(a.impressions-a.clicks))[0]
  let todo=[
   ['SEO',best?'优化「'+best.query+'」的落地页':d.topics.length?'选择一个真实问题，先优化现有页面':'从客户咨询中提炼搜索问题',best?best.impressions+' 次展示，'+best.clicks+' 次点击。核对标题和页面能否直接回答问题。':'用搜索报表验证需求，再起草直答、证据和下一步行动。',1],
   ['GEO',!checks.length?'用同一个问题做首次 AI 检索实测':'复核引用是否指向客户官网','记录回答是否提及品牌、引用哪一页，并保留证据。',2],
-  ['转化',d.links.length?'回填每条链接带来的业务结果':'给四个平台生成可追踪链接','按同一选题区分来源，把访问会话与「'+d.goal+'」分开统计。',3]
+  ['转化',d.links.length?'回填每条链接带来的业务结果':'为推广渠道生成可追踪链接','按同一选题区分来源，把访问会话与「'+d.goal+'」分开统计。',3]
  ]
  return sub(subtitle)+summary+'<div class="gSplit">'+box(line('本周先做这三件事')+todo.map(([k,title,desc,i])=>'<button class="gTask" onclick="Growth.tab('+i+')"><em>'+k+'</em><span><strong>'+esc(title)+'</strong>'+sub(desc)+'</span>'+icon('arrow-right')+'</button>').join(''))+
  box(line('搜索与 AI 可见度')+'<div class="gMeasure"><span>搜索展示 / 点击</span><b>'+format(shows)+' / '+format(clicks)+'</b></div><div class="gMeasure"><span>搜索点击率</span><b>'+percent(clicks,shows)+'</b></div><div class="gMeasure"><span>AI 回答引用官网</span><b>'+percent(refs.length,checks.length)+'</b></div>'+sub(d.search?d.search.from+' 至 '+d.search.to+' · 引用按当前实测样本计算。':'未导入搜索词报告。空值表示无观测记录。')+action('导入搜索报告','importSearch()','upload'))+'</div>'+
@@ -200,7 +200,8 @@ async function copyText(value){
 }
 const copyQuery=i=>copyText(state().topics[i].q)
 const copyLink=i=>copyText(state().links[i].url)
-const sources=['instagram','pinterest','tiktok','youtube','xiaohongshu','wechat','linkedin','newsletter']
+const sources=['instagram','pinterest','tiktok','youtube','xiaohongshu','wechat','linkedin','newsletter','douyin','wechat_channels','moments','website','other']
+const preset=()=>B.networks?.length?B.networks.map(n=>({'小红书':'xiaohongshu','微信朋友圈':'moments','微信公众号':'wechat','视频号':'wechat_channels','抖音':'douyin','官网':'website','其他':'other'}[n]||n.toLowerCase())):sources.slice(0,4)
 function links(d){
  const measured=d.links.filter(x=>x.result)
  return box(line('内容来源与转化',action('生成追踪链接','campaign()','link','primary'))+sub('将官网链接按活动、平台和素材区分，保留原页面参数。链接需放到平台允许的位置，生成后不会自动改动已发布帖子。')+
@@ -225,7 +226,7 @@ function campaign(dayIndex=-1){
  const d=state();if(!d.site)return configure()
  const day=first()&&dayIndex>=0?XS.session.lib.dailyArtwork[dayIndex]:null
  const pages=d.topics.map(t=>t.q)
- const srcs=sources.map((s,i)=>'<label><input name="s'+i+'" type="checkbox" '+(i<4?'checked':'')+'>'+s+'</label>').join('')
+ const srcs=sources.map((s,i)=>'<label><input name="s'+i+'" type="checkbox" '+(preset().includes(s)?'checked':'')+'>'+s+'</label>').join('')
  modal('创建渠道追踪链接',(pages.length?field('pick','选择承接选题',pages[0],pages):'')+
  field('url','推广到哪个官网页面',d.topics[0]?.url||d.site+'/','url',true)+field('name','活动名称',day?.title||d.topics[0]?.q,'text',true)+
  field('content','素材标记（英文、数字、下划线或短横线）',day?'art_'+day.day.replaceAll('-',''):'post_'+shortDate().replaceAll('-',''),'text',true)+

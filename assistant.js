@@ -21,34 +21,37 @@ const reduce=matchMedia('(prefers-reduced-motion:reduce)'),mobile=matchMedia('(m
 const elem=(tag,text,cl='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cl;return e}
 const button=(s,fn)=>{const b=elem('button',s);b.type='button';b.onclick=fn;return b}
 const home=()=>workspace&&typeof B!=='undefined'&&B?B:null
-const yixiu=()=>!workspace||!!home()&&S.active===0
+const yixiu=()=>workspace?!!home()&&Portfolio.daily():!admin||!window.managedScope
 const pageId=()=>gallery?(location.hash==='#art'?16:location.hash==='#saved'?17:12):admin?18:home()?page:0
 const signed=()=>!gallery&&XS.session.admin
-const data=()=>gallery?all:[...(XS.session.lib?.videoArchive||[]).map(x=>({...x,video:true})),...(XS.session.lib?.dailyArtwork||[])].filter(x=>!x.hidden)
+const data=()=>!yixiu()?[]:gallery?all:[...(XS.session.lib?.videoArchive||[]).map(x=>({...x,video:true})),...(XS.session.lib?.dailyArtwork||[])].filter(x=>!x.hidden)
 const days=()=>data().filter(x=>!x.video)
 const videos=()=>data().filter(x=>x.video)
 const visible=()=>home()?.items.filter(usable)||[]
 const gd=()=>home()?Growth.state():null
-const name=()=>home()?.name||'一休冥想'
+const name=()=>home()?Portfolio.fullname():window.managedScope||'一休冥想'
 function route(n,sub){
  if(workspace&&n===14)return Growth.open(sub??0)
  if(workspace)return go(n)
- if(admin&&n===13)return one('#daily').scrollIntoView({block:'start'})
+ if(admin&&n===13&&yixiu())return one('#daily').scrollIntoView({block:'start'})
  location.href='./#'+n+(n===14&&sub?'/'+sub:'')
 }
 const act=(title,fn)=>[title,fn]
 const to=(title,n,sub)=>act(title,()=>route(n,sub))
-const collect=(title,id)=>act(title,()=>{if(workspace&&!yixiu()){go(12);return}location.href='./gallery.html#'+id})
+const collect=(title,id)=>act(title,()=>{if(workspace)return go(12,id==='saved'?'saved':id==='art'?'image':'video');location.href=gallery?'#'+id:'./#12/'+(id==='art'?'image':id==='saved'?'saved':'video')})
 const login=()=>act('打开登录窗口',()=>admin?signIn(false):workspace?loginInline():location.href='./admin.html#login')
 const findWork=item=>act('查看「'+item.title+'」',()=>{
  if(!item.video&&workspace&&page===13){dayDetail(XS.session.lib.dailyArtwork.findIndex(x=>x.file.id===item.file.id));return}
  const category=item.video?'films':'art'
+ if(workspace){Shelf.reveal(item.file.id,item.video?'video':'image');return}
  if(gallery){
   history.replaceState(null,'','gallery.html#'+category)
   activeTag='';search(false);paint();show(item.file.id)
- }else location.href='./gallery.html?work='+encodeURIComponent(item.file.id)+'#'+category
+ }else location.href='./?work='+encodeURIComponent(item.file.id)+'#'+category
 })
 const labels={
+ spaces:['怎么上传品牌 Logo？','logo 标志 图标 更换logo 添加项目 品牌切换 新建品牌 上传标识 创建项目 切换项目 多品牌 品牌管理'],
+ materials:['怎么复用推广物料？','物料 推广素材 上传海报 项目图片 物料库 复用素材 项目材料'],
  start:['第一步做什么？','先做什么 我该先做什么 今天先做啥 开始 第一次使用 从哪里开始 新手 教程 操作 下一步 你好 你是谁 你能帮我做什么 怎么用 开始使用 帮助 今天做什么 如何使用本页'],
  growth:['怎么让内容带来客户？','流量 流量数据 下载量 访问数据 网站表现 获得流量 获取流量 获客 增长 引流 如何带来客户 怎么推广 提高曝光 增加访问量 流量来源 客户转化 数据分析 营销策略'],
  seo:['帮我选一个搜索问题','seo 搜索 搜索引擎优化 长尾词 关键词 百度 谷歌 搜索选题 推荐题目 怎么排名 选一个问题 搜索稿 写文章 落地页'],
@@ -78,10 +81,12 @@ const perPage=[
  ['start','growth','daily','plan','review'],['post','brand','seo','review'],['video','film','plan','brand'],['review','result','plan','post'],
  ['founder','corpus','brand','plan'],['brand','corpus','founder','plan'],['corpus','founder','post','brand'],['credits','plans','account','plan'],
  ['plans','credits','account','growth'],['account','brand','credits','review'],['plan','brand','post','video'],['result','links','daily','growth'],
- ['film','copy','art','saved'],['daily','art','links','edit'],['growth','seo','geo','links','audit'],['start','brand','growth','account'],
- ['art','copy','film','saved'],['saved','art','film','copy'],['edit','daily','account','growth']
+ ['film','copy','art','saved'],['daily','art','links','edit'],['growth','seo','geo','links','audit'],['spaces','materials','brand','plan'],
+ gallery?['art','copy','film','saved']:['materials','spaces','post','plan'],['saved','art','film','copy'],['edit','daily','account','growth']
 ]
 const contexts=()=>{let picks=perPage[pageId()]||perPage[0]
+ if(admin&&!yixiu())picks=['spaces','materials','review','account']
+ if(workspace&&pageId()===12&&!yixiu())picks=['review','materials','post','video']
  if(pageId()===14){const v=['获客概览','SEO 选题','GEO 引用','渠道转化','网站检查'].indexOf(one('.gTabs .on')?.textContent)
   if(v>0){const k=perPage[14][v];picks=[k,...picks.filter(t=>t!==k)]}}
  return yixiu()?picks:picks.filter(k=>!['daily','art','film','edit','saved','copy'].includes(k)).concat('brand','plan','growth','review').filter((x,i,a)=>a.indexOf(x)===i)
@@ -92,7 +97,7 @@ const topicPaths=[
  'M4 20l1-5L16 4q2-2 4 0t0 4L9 19zM14 6l4 4M5 15l4 4',
  'M5 4h14v16H5zM9 9h6M9 13h2m1 3 2 2 5-6'
 ]
-const names={growth:'流量增长',daily:'每日发布',plan:'创作企划',review:'稿件审核',seo:'搜索选题',geo:'AI 引用',art:'每日一图',film:'创意短片',saved:'我的收藏',copy:'文案标签',brand:'品牌资料',founder:'创始人 IP',corpus:'语料整理',post:'写图文',video:'做视频',account:'账号设置',links:'渠道追踪',edit:'成品管理',audit:'网站检查',credits:'剩余积分',plans:'套餐区别',result:'发布复盘',start:'新手指南'}
+const names={spaces:'品牌项目',materials:'推广物料',growth:'流量增长',daily:'每日发布',plan:'创作企划',review:'稿件审核',seo:'搜索选题',geo:'AI 引用',art:'每日一图',film:'创意短片',saved:'我的收藏',copy:'文案标签',brand:'品牌资料',founder:'创始人 IP',corpus:'语料整理',post:'写图文',video:'做视频',account:'账号设置',links:'渠道追踪',edit:'成品管理',audit:'网站检查',credits:'剩余积分',plans:'套餐区别',result:'发布复盘',start:'新手指南'}
 const pictures={copy:'M8 8h12v13H8zM15 5V3H4v13h1M11 12h6M11 16h4',credits:'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',art:'M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5M15 9a1.3 1.3 0 1 0 .1 0',film:'M4 6h12v12H4zM16 10l5-3v10l-5-3',saved:'M12 20L4 12Q0 3 8 4L12 7L16 4Q24 3 20 12Z',seo:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',links:'M9 15l6-6M6 12L4 14a4 4 0 0 0 6 6l3-3m5-5 2-2a4 4 0 0 0-6-6l-3 3',brand:'M3 5h7l2 3h9v12H3z',account:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 20q1-10 8-8t8 8',geo:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z'}
 Object.assign(pictures,{growth:topicPaths[0],daily:topicPaths[1],plan:topicPaths[2],review:topicPaths[3]})
 // Character n-gram TF-IDF nearest-neighbour classifier; explicit mentions and the active page disambiguate short questions.
@@ -165,7 +170,9 @@ async function resolve(k,q,pos){
  const goal=d?.goal||(isY?'免费试听':'有效咨询')
  const val=n=>n==null?'暂无数据':String(n)
  const library=collect('去成品库','films'),track=to('创建追踪链接',14,3)
- if(!isY&&['art','film','copy','saved','edit'].includes(k))return answer('当前品牌的私有作品请在成品库查看，公开日图和短片属于一休冥想。',library)
+ if(!isY&&['art','film','copy','saved','edit'].includes(k))return answer('请在当前工作区的成品库查看附件。原始素材与文案可以在推广物料中管理。',library,to('管理物料',16))
+ if(k==='spaces')return answer('进入「品牌与项目」，新建品牌或编辑品牌，即可上传 PNG、JPEG、WebP 格式的 Logo。项目可以单独更换标识。在推广物料或成品预览点「加 Logo」，可调整位置、大小和透明度，视频可选全程或片尾。生成副本后下载或存入成品库。',to('品牌与项目',15),workspace&&act('图 / 视频加 Logo',()=>BrandExport.open()),workspace&&act('编辑当前标识',()=>Portfolio.profile()),workspace&&act('新建项目',()=>Portfolio.newProject()))
+ if(k==='materials')return answer('打开推广物料，添加图片、短片、文件、文案或网址。点开物料后选择用于图文或视频。项目还可从品牌日常选用一份副本。',to('推广物料',16),workspace&&act('添加物料',()=>{go(16);Portfolio.material()}))
  if(k==='daily')return publishing(q)
  if(k==='start'){
   if(pageId()!==0)return resolve(contexts()[0],q,0)
@@ -279,7 +286,7 @@ function rotate(){
  label.classList.remove('swap');void label.offsetWidth;label.classList.add('swap')
 }
 function update(){
- const key=JSON.stringify([signed(),workspace&&home()?S.active:-1,name()])
+ const key=JSON.stringify([signed(),workspace&&home()?Portfolio.scopeKey():-1,name()])
  const screen=pageId()+'-'+pageLabel()
  if(stateKey!==key||screenKey!==screen){
   const fresh=stateKey!==key
@@ -307,6 +314,8 @@ async function ask(q,kind){
  if(!kind&&/再来|换一|还有呢|下一[个支张]|另一[个张支]/.test(q))k='revise'
  if(!kind&&/复制|下载字幕|下载原图/.test(q))k='copy'
  if(!kind&&/积分|余额/.test(q))k='credits'
+ if(!kind&&/物料/.test(q))k='materials'
+ if(!kind&&/logo|品牌标识|新建项目|切换项目|多品牌/i.test(q))k='spaces'
  const recorded=!kind&&(!k||k==='corpus'||(k==='copy'&&!gallery&&!/复制|下载字幕|下载原图/.test(q)))?retrieveFAQ(q):null
  if(k==='revise'){variant++;k=lastTopic||contexts()[0]}else variant=0
  lastTopic=k

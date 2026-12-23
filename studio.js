@@ -12,6 +12,7 @@ function stamp(records) {
 }
 function outdated(job) {
   if(job.growthId&&Growth.changed(job))return true;
+  if(Portfolio.changed(job))return true;
   return job.sources?.some(
     (s) =>
       !B.items.some(
@@ -121,6 +122,7 @@ const channelsList = [
   "视频号",
   "微信朋友圈",
   "微信公众号",
+  "Instagram", "Pinterest", "TikTok", "YouTube", "官网",
   "其他",
 ];
 const goals = [
@@ -158,6 +160,7 @@ function startStudio(idx = -1) {
     quote: B.items.indexOf(pick("创始人访谈", "口述与直播")),
     uid: crypto.randomUUID(),
   };
+  if(!old)Portfolio.defaults(studioDraft);
   if (old) {
     const { platform, goal, cta, scene, action, audience, format } = old;
     Object.assign(studioDraft, {
@@ -254,6 +257,7 @@ function buildBrief() {
  <h3><em>01</em> 本轮目标</h3>
  <div class="grid two">${field("platform", "发布渠道", d.platform, channelsList) + field("goal", "观察指标", d.goal, goals)}</div>
  ${field("kind", "演示对象", d.kind, ["实物商品", "应用演示", "线下服务"]) + field("audience", "写给谁", d.audience, "text", true)}
+ ${Portfolio.selector()}
  <h3><em>02</em> 产品与证据</h3>
  ${sourcePick("selected", "从品牌资料库选择", ["产品与服务"], d.selected, "＋ 手动录入一款产品")}
  ${field("product", "产品名称", d.product, "text", true) + field("claim", "本轮只讲一个事实", d.claim, "text", true) + field("proof", "事实出处或凭据", d.proof, "text", true)}
@@ -539,6 +543,7 @@ async function saveCampaign(d) {
   B.jobs.unshift(
     ...selected.map((i) => ({
       title: d.product + " · " + d.format + " · " + "ABC"[i] + " " + angles[i],
+      ...Portfolio.stampAsset(d),
       campaign: campaign.uid,
       variant: "ABC"[i] + " " + angles[i],
       platform,
@@ -731,7 +736,7 @@ function reviewPage() {
   return (
     '<div class="row"><div>' +
     head("发布复盘", "先审核稿件，再手动登记发布与效果。") +
-    (window.previewMode && S.active===0 ? btn("查看每日自动化","go(13)","calendar-clock","outline") : "") +
+    (Portfolio.daily() ? btn("查看每日自动化","go(13)","calendar-clock","outline") : "") +
     "</div>" +
     btn("新建企划", "startStudio()", "plus", "primary") +
     "</div>" +
@@ -864,6 +869,7 @@ function releasePreviews() {
   previewUrls.clear();
 }
 function assetLink(file) {
+  if(/^g-[a-f0-9-]{36}$/.test(file.id))return btn(esc(file.name),"BrandExport.download('"+file.id+"')","download","bare");
   return (
     '<a href="' +
     XS.asset(file.id) +
@@ -877,7 +883,7 @@ function assetLink(file) {
   );
 }
 function filesPanel(j) {
-  if(!XS.session.admin) return (j.files||[]).map(f=>"<p>"+assetLink(f)+"</p>").join("")+'<p class="muted">访客可保存文字草稿。附件需登录管理账号上传。</p>';
+  if(!XS.session.admin) return (j.files||[]).map(f=>"<p>"+assetLink(f)+"</p>").join("")+'<p class="muted">访客可保存文字草稿和带 Logo 的本机副本。上传私有附件需登录管理账号。</p>';
   return (
     '<details class="assetPanel"><summary>私有附件 · ' +
     (j.files?.length || 0) +
@@ -1081,7 +1087,7 @@ function gallery() {
     "成品库",
     galleryPane === "video" && historyCount ? "一休冥想　·　点击封面播放短片，查看配文与话题标签" :
     days.length && galleryPane === "daily" ? esc(days.at(-1).day) + " 至 " + esc(days[0].day) + "　·　点击每日图查看原图和配文" :
-      "预览本地成品，点击稿件可查看正文、创作依据与历史版本。上传或保存不会发布。",
+      "当前工作区的稿件成品。点击稿件可查看正文、创作依据与历史版本。",
   );
   if (days.length || historyCount) {
     const panes = [
@@ -1099,7 +1105,7 @@ function gallery() {
   if (!a.length)
     return (
       html +
-      '<div class="box empty"><h2>还没有上传成品</h2><p>打开一份稿件，展开「上传或下载成品」，添加 PNG、JPEG、WebP 或 MP4 后保存。</p>' +
+      '<div class="box empty"><h2>还没有上传成品</h2><p>在内容管理中打开稿件，添加成品附件后保存。推广中的素材请在推广物料中管理。</p>' +
       btn("选择稿件", "go(3)", "folder", "primary") +
       "</div>"
     );
@@ -1132,7 +1138,8 @@ function gallery() {
                 '">') +
             '</div><div class="row">' +
             jobTag(j) +
-            assetLink(f) +
+            '<div class="beFile">'+assetLink(f)+'</div>' +
+            BrandExport.button(f,i,j.files.indexOf(f)) +
             "</div>" +
             btn(esc(j.title), "edit(" + i + ")", "file-text") +
             (f.provider?'<div class="muted" style="padding:0 4px">'+esc(f.provider)+'</div>':"")+
@@ -1156,6 +1163,13 @@ function loadPreviews() {
           return;
         }
         try {
+          if(el.dataset.id.startsWith('g-')){
+            const blob=await Portfolio.read({id:el.dataset.id,type:el.dataset.type})
+            if(!el.isConnected)return
+            if(!previewUrls.has(el.dataset.id))previewUrls.set(el.dataset.id,URL.createObjectURL(blob))
+            el.src=previewUrls.get(el.dataset.id)
+            return
+          }
           const res = await fetch(XS.asset(el.dataset.id));
           if (!res.ok) throw Error();
           const bytes = await res.arrayBuffer();
@@ -1175,3 +1189,663 @@ function loadPreviews() {
     .querySelectorAll("section .proofMedia [data-id]")
     .forEach((el) => watch.observe(el));
 }
+
+// Brand records own the shared identity, IP sources and wallet. Projects store only their own work.
+const Portfolio=(()=>{
+ const web=()=>typeof XS!=='undefined', guest=()=>web()&&!XS.session.admin
+ const root=()=>S.brands[S.active], projects=(b=root())=>b.projects||[]
+ const sub=()=>B!==root(), daily=()=>web()&&S.active===0&&!sub()
+ const items=()=>B.materials||[], identity=()=>B.logo||root().logo
+ const fullname=()=>root().name+(sub()?' / '+B.name:'')
+ const scopeKey=()=>[S.active,sub()?B.uid:'root'].join('/')
+ const act=(text,call,ico='',style='outline')=>btn(text,'Portfolio.'+call,ico,style)
+ const categories=['品牌标识','产品图片','活动海报','视频素材','推广文案','落地页','参考资料']
+ const networks=['小红书','抖音','视频号','微信朋友圈','微信公众号','Instagram','Pinterest','TikTok','YouTube','官网','其他']
+ const kinds=['应用演示','实物商品','线下服务']
+ const purpose=()=>B.growth?.goal||B.goal||(daily()?'免费试听':'有效咨询')
+ const site=()=>B.growth?.site||B.site||root().growth?.site||root().site||(web()&&S.active===0?'https://yixiu.wonderelian.com':'')
+ const fileTypes=['image/png','image/jpeg','image/webp','video/mp4','application/pdf']
+ const idbName='xs-guest-assets-1'
+ let filterKind='',term='',unseen=false,stagedURL='',switching=false
+ const previews=new Map()
+ let observer
+ function setActive(){
+  const a=root(),p=projects(a).find(x=>x.uid===a.currentProject&&!x.archived)
+  if(p){
+   for(const key of ['items','plan','base','paid','logs','month','cost']){
+    Object.defineProperty(p,key,{configurable:true,enumerable:false,get:()=>a[key],set:v=>{a[key]=v}})
+   }
+  }
+  B=p||a;studioDraft=null;reviewFilter='';filterKind='';term='';unseen=false
+  if(typeof businessView!=='undefined')businessView=0
+ }
+ function index(){return projects().indexOf(B)}
+ function get(i,p){const a=S.brands[i];return p<0?a:projects(a)[p]}
+ function choose(i,p=-1){
+  if(!get(i,p)||get(i,p).archived)throw Error('请先恢复已归档项目。')
+  S.active=i;root().currentProject=p<0?'':get(i,p).uid;setActive()
+ }
+ async function change(fn){
+  const snapshot=JSON.stringify(S)
+  try{await fn();await sync()}
+  catch(e){S=JSON.parse(snapshot);setActive();throw e}
+ }
+ async function enter(i,p=-1,dest=page){
+  if(busy||switching)return
+  if($('#brief')&&!confirm('切换后当前未保存的企划会关闭。继续吗？')){menu();return}
+  switching=true
+  try{
+   if(get(i,p)!==B){
+    await change(()=>choose(i,p)); await renew()
+   }
+   go(dest)
+  }catch(e){menu();alert(e.message)}finally{switching=false}
+ }
+ function menu(){
+  const row=$('header .flex');if(!row)return
+  const list=S.brands.map((a,i)=>{
+   const entry=(v,n)=>'<option value="'+i+','+n+'" '+(B===v?'selected':'')+'>'+esc(n===-1?v.name:'　↳ '+a.name+' / '+v.name)+'</option>'
+   return entry(a,-1)+projects(a).map((v,p)=>v.archived?'':entry(v,p)).join('')
+  }).join('')
+  for(const child of [...row.children])if(!child.classList.contains('mobile'))child.remove()
+  row.insertAdjacentHTML('beforeend','<button class="pfMarkBtn" aria-label="管理当前 Logo" title="上传或更换 Logo" onclick="Portfolio.profile()">'+mark(identity(),B.name)+'</button><select id="pfSwitch" title="切换品牌或项目" aria-label="切换品牌">'+list+'</select><button class="pfAdd" aria-label="品牌与项目" title="管理品牌与项目" onclick="go(15)">'+icon('layout-grid')+'</button>')
+  $('#pfSwitch').onchange=e=>enter(...e.target.value.split(',').map(Number))
+  hydrate()
+ }
+ function handle(i,p=-1,dest=15){return 'enter('+i+','+p+','+dest+')'}
+ function mark(f,title){
+  return '<span class="pfMark">'+(f?thumb(f):esc(Array.from(title||'品')[0]))+'</span>'
+ }
+ const thumb=(f,v=false)=>'<'+(v?'video controls playsinline preload="metadata"':'img alt=""')+' data-pf-id="'+esc(f.id)+'" data-pf-type="'+esc(f.type)+'">'+(v?'</video>':'')
+ function dispose(){
+  observer?.disconnect()
+  for(const url of previews.values())URL.revokeObjectURL(url)
+  previews.clear()
+ }
+ function cache(op,key,value){
+  return new Promise((resolve,reject)=>{
+   const c=indexedDB.open(idbName,1)
+   c.onupgradeneeded=()=>c.result.createObjectStore('files')
+   c.onerror=()=>reject(Error('本浏览器未允许保存文件。'))
+   c.onsuccess=()=>{
+    const db=c.result
+    const tx=db.transaction('files',op==='get'?'readonly':'readwrite')
+    const table=tx.objectStore('files')
+    const req=op==='put'?table.put(value,key):table.get(key)
+    tx.oncomplete=()=>{db.close();resolve(req.result)}
+    tx.onabort=()=>{db.close();reject(Error('本机存储空间不足。'))}
+   }
+  })
+ }
+ async function read(f){
+  if(!f||!fileTypes.includes(f.type))throw Error('不支持此文件。')
+  if(f.id==='xs-public-yixiu'&&web()){
+   const response=await fetch('./yixiu.png')
+   if(!response.ok)throw Error('标识暂未加载。')
+   return new Blob([await response.arrayBuffer()],{type:'image/png'})
+  }
+  if(web()&&/^(?:art|film|story)-[a-zA-Z0-9-]+\.(?:jpg|jpeg|png|mp4|webp)$/.test(f.id)){
+   const response=await fetch(XS.asset(f.id))
+   if(!response.ok)throw Error('作品未加载，请刷新后再试。')
+   return new Blob([await response.arrayBuffer()],{type:f.type})
+  }
+  if(guest()){
+   if(!/^g-[a-f0-9-]{36}$/.test(f.id))throw Error('请登录原账号查看。')
+   const blob=await cache('get',f.id)
+   if(!blob)throw Error('当前浏览器中没有此文件。')
+   return blob
+  }
+  if(!(web()?/^p-[a-f0-9-]{36}$/:/^[a-f0-9-]{36}$/).test(f.id))throw Error('找不到原文件。')
+  const res=await fetch(web()?XS.asset(f.id):'./asset/'+f.id,{cache:'no-store'})
+  if(!res.ok)throw Error('无法读取附件，请检查登录状态。')
+  return new Blob([await res.arrayBuffer()],{type:f.type})
+ }
+ function hydrate(){
+  if(!observer)observer=new IntersectionObserver(entries=>{
+   for(const {target:el,isIntersecting} of entries)if(isIntersecting){
+    observer.unobserve(el)
+    const id=el.dataset.pfId,type=el.dataset.pfType
+    if(!fileTypes.slice(0,4).includes(type))continue
+    if(previews.has(id)){el.src=previews.get(id);continue}
+    read({id,type}).then(file=>{
+     if(!el.isConnected)return
+     if(!previews.has(id))previews.set(id,URL.createObjectURL(file))
+     el.src=previews.get(id)
+    }).catch(()=>{if(el.isConnected)el.replaceWith('未加载')})
+   }
+  },{rootMargin:'90px'})
+  for(const el of document.querySelectorAll('[data-pf-id]:not([src])'))observer.observe(el)
+ }
+ async function validate(file,logo=false){
+  if(!file?.size||!fileTypes.slice(0,logo?3:5).includes(file.type)||file.size>(logo?8:64)*1024**2)
+   throw Error(logo?'请选择 8 MB 内的 PNG、JPEG 或 WebP 标志。':'支持 64 MB 内的 PNG、JPEG、WebP、MP4 或 PDF。')
+  const head=new Uint8Array(await file.slice(0,12).arrayBuffer())
+  const starts=(s,p=0)=>String.fromCharCode(...head.slice(p,p+s.length))===s
+  const mime=file.type
+  if(!(mime==='image/png'?starts('\x89PNG\r\n\x1a\n'):mime==='image/jpeg'?starts('\xff\xd8\xff'):mime==='image/webp'?starts('RIFF')&&starts('WEBP',8):mime==='application/pdf'?starts('%PDF-'):starts('ftyp',4)))throw Error('文件内容与类型不一致，请重新导出后上传。')
+  if(mime.startsWith('image/')){
+   let image
+   try{image=await createImageBitmap(file)}catch{throw Error('无法识别这张图，请检查文件是否完整。')}
+   const tooLarge=image.width*image.height>50000000
+   image.close()
+   if(tooLarge)throw Error('请将图片缩小到 5000 万像素以内。')
+  }
+ }
+ async function saveFile(file,logo=false){
+  await validate(file,logo)
+  let id
+  if(guest()){id='g-'+crypto.randomUUID();await cache('put',id,file)}
+  else id=(await api('asset',file)).id
+  return {id,name:file.name,type:file.type,bytes:file.size}
+ }
+ async function download(f){
+  try{
+   const url=URL.createObjectURL(await read(f))
+   const a=document.createElement('a');a.href=url;a.download=f.name;a.click()
+   setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }catch(e){alert(e.message)}
+ }
+ function revoke(){if(stagedURL)URL.revokeObjectURL(stagedURL);stagedURL=''}
+ dlg.addEventListener('close',revoke)
+ function url(v,origin=false){
+  if(!v?.trim())return ''
+  let u;try{u=new URL(v)}catch{throw Error('请输入完整的 HTTPS 网址。')}
+  if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error('请输入公开 HTTPS 网址。')
+  return origin?u.origin:u.href
+ }
+ function profile(i=S.active,p=index(),fresh=false){
+  const isProject=p>=0,parent=S.brands[i]
+  const a=fresh?{}:get(i,p),growth=a.growth
+  const own=a.logo,logo=own||(isProject?parent.logo:null),y=web()&&!fresh&&i===0&&!isProject
+  const address=growth?.site||a.site||(y?'https://yixiu.wonderelian.com':'')
+  const target=growth?.goal||a.goal||(isProject&&fresh?(parent.growth?.goal||parent.goal||(web()&&i===0?'免费试听':'')):'')||(y?'免费试听':'有效咨询')
+  const label=isProject?'项目':'品牌'
+  const channels=networks.map((n,k)=>'<label><input type="checkbox" name="network'+k+'" '+((a.networks||(isProject&&fresh?parent.networks:null))?.includes(n)?'checked':'')+'> '+esc(n)+'</label>').join('')
+  modal((fresh?'新建':'编辑')+label,
+   (isProject?'<p class="muted">所属品牌　'+esc(parent.name)+'　·　与品牌共享资料、语料和积分，独立管理推广物料、企划与数据。</p>':'')+
+   '<div class="pfUpload"><div id="pfPreview">'+mark(logo,a.name||(isProject?parent?.name:'+')||'+')+'</div><div><label class="pfUploadBtn">'+icon('upload')+(own?'更换 Logo':'上传 Logo')+'<input id="pfLogo" type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label><p id="pfFileNote">'+(own?esc(own.name):isProject?'留空则沿用品牌 Logo':'PNG、JPEG、WebP · 最大 8 MB')+'</p>'+
+   (own?'<label class="pfClear"><input name="clear" type="checkbox"> '+(isProject?'恢复品牌 Logo':'移除当前 Logo')+'</label>':'')+'</div></div>'+
+   '<small>用于图文和视频合成。建议上传透明 PNG，保留标识原有比例。</small>'+
+   field('name',label+'名称',a.name,'text',true)+field('intent','推广重点（选填）',a.intent)+
+   '<div class="grid two">'+field('goal','核心目标',target,goals)+field('kind','推广对象',a.kind||(isProject&&fresh?parent.kind:null)||'应用演示',kinds)+'</div>'+
+   field('site','官网域名（选填，使用 HTTPS）',address,'url')+
+   '<div class="pfChannels"><strong>常用推广渠道</strong><div>'+channels+'</div></div>'+
+   '<p class="muted">'+(guest()?'当前为访客体验，Logo 与物料仅保存在本机浏览器。':web()?'仅管理员可查看，保存后不会对外发布。':'仅保存在本机工作区。')+' 选择渠道不会自动开通账号或发布任务。</p>',
+   async d=>{
+    const name=d.name.trim(),website=url(d.site,true),list=isProject?projects(parent):S.brands
+    if(!name||name.length>48||list.some(b=>b!==a&&b.name.trim().toLowerCase()===name.toLowerCase()))throw Error('请使用不重复的名称，最多 48 个字。')
+    if(y&&website!==address)throw Error('一休官网已关联统计，请为其他官网新建品牌。')
+    if(growth?.site&&website!==address&&(growth.links?.length||growth.topics?.length))throw Error('已有选题或渠道链接，请为新域名创建另一个项目。')
+    if(fresh&&list.length>=100)throw Error('每个层级最多支持 100 项。')
+    const newLogo=d.logo?.size?await saveFile(d.logo,true):d.clear?null:own
+    await change(()=>{
+     let dest=a
+     if(fresh){
+      dest=isProject?{uid:crypto.randomUUID(),jobs:[]} :brand(name)
+      if(isProject)(parent.projects??=[]).push(dest);else S.brands.push(dest)
+     }
+     Object.assign(dest,{name,logo:newLogo,site:website,goal:d.goal,kind:d.kind,intent:d.intent.trim().slice(0,300),networks:networks.filter((_,k)=>d['network'+k])})
+     if(growth)Object.assign(growth,{site:website,goal:d.goal})
+     if(fresh)choose(isProject?i:S.brands.length-1,isProject?projects(parent).length-1:-1)
+    })
+    if(fresh)page=15
+   },fresh?'创建并切换':'保存修改')
+  hydrate()
+  const input=$('#pfLogo'),clear=oneInside('clear')
+  if(y)oneInside('site').readOnly=true
+  oneInside('name').maxLength=48;oneInside('intent').maxLength=300
+  function oneInside(k){return dlg.querySelector('[name="'+k+'"]')}
+  function showPreview(){
+   revoke()
+   const f=input.files[0]
+   if(f){
+    stagedURL=URL.createObjectURL(f)
+    $('#pfPreview').innerHTML='<span class="pfMark"><img alt="Logo 预览"></span>'
+    $('#pfPreview img').src=stagedURL;$('#pfFileNote').textContent=f.name
+   }else{
+    $('#pfPreview').innerHTML=mark(clear?.checked?isProject?parent.logo:null:logo,a.name||'+')
+    $('#pfFileNote').textContent=clear?.checked?'保存后生效':own?.name||'PNG、JPEG、WebP · 最大 8 MB';hydrate()
+   }
+  }
+  input.onchange=async()=>{
+   const f=input.files[0];if(!f)return
+   try{await validate(f,true);if(clear)clear.checked=false;showPreview()}catch(e){input.value='';showPreview();alert(e.message)}
+  }
+  if(clear)clear.onchange=()=>{input.value='';showPreview()}
+ }
+ function newBrand(){profile(S.active,-1,true)}
+ function newProject(){profile(S.active,0,true)}
+ async function archive(p){
+  const v=projects()[p]
+  if(!v||!confirm(v.archived?'恢复此项目？':'归档后从切换菜单收起，所有资料仍保留，可随时恢复。'))return
+  await change(()=>{v.archived=!v.archived;if(v===B)choose(S.active)})
+  go(15)
+ }
+
+ function bar(){
+  return '<div class="pfBar">'+mark(identity(),B.name)+'<div class="pfTitle"><strong>'+esc(fullname())+'</strong><small>'+esc([purpose(),...(B.networks||[])].join('　·　'))+'</small></div><div class="pfActions">'+act(identity()?'更换 Logo':'上传 Logo','profile()','image-plus')+btn('图 / 视频加 Logo','BrandExport.open()','stamp','primary')+btn('推广物料','go(16)','images','outline')+'</div></div>'
+ }
+ function center(){
+  const i=S.active,b=root(),ps=projects(),archived=ps.filter(x=>x.archived).length
+  const cover=(a,n)=>{
+   const total=a.jobs.filter(x=>x.s===1).length+projects(a).reduce((s,v)=>s+(v.archived?0:v.jobs.filter(x=>x.s===1).length),0)
+   const projectCount=projects(a).filter(v=>!v.archived).length
+   return '<button class="pfCard '+(n===i?'pfCurrent':'')+'" onclick="Portfolio.'+handle(n)+'" aria-pressed="'+(n===i)+'">'+mark(a.logo,a.name)+'<span class="pfTitle"><strong>'+esc(a.name)+'</strong><small>'+projectCount+' 个项目　·　'+total+' 份待审核</small></span>'+icon(n===i?'circle-check':'chevron-right')+'</button>'
+  }
+  const row=(v,n)=>{
+   const active=v===B,arch=v.archived
+   return '<div class="pfProject '+(active?'pfSelected':'')+'">'+mark(v.logo||b.logo,v.name)+'<div class="pfTitle"><strong>'+esc(n<0?'品牌日常':v.name)+(active?' <em>当前</em>':arch?' <em>已归档</em>':'')+'</strong><small>'+esc([v.growth?.goal||v.goal||(web()&&i===0&&n===-1?'免费试听':'有效咨询'),v.intent,...v.networks||[]].filter(Boolean).join(' · '))+'</small></div><div class="pfStat"><b>'+v.jobs.length+'</b> 稿件　 <b>'+(v.materials?.length||0)+'</b> 物料</div><div class="pfActions">'+
+    (!arch?act('进入',handle(i,n,0),'arrow-right',active?'primary':'outline')+act('编辑','profile('+i+','+n+')','','bare'):'')+
+    (n>=0?act(arch?'恢复':'归档','archive('+n+')','','bare'):'')+'</div></div>'
+  }
+  return '<div class="pfPanel"><div class="pfTop"><div><h1>品牌与项目</h1><p>'+S.brands.length+' 个品牌　/　'+S.brands.reduce((n,x)=>n+projects(x).filter(v=>!v.archived).length,0)+' 个进行中的项目</p></div><div class="pfActions">'+(guest()&&XS.session.online?btn('登录管理品牌','loginInline()','lock-keyhole','outline'):'')+act('新建品牌','newBrand()','plus','primary')+'</div></div>'+
+   '<div class="pfCards">'+S.brands.map(cover).join('')+'</div>'+
+   '<div class="pfSpot"><div class="pfIdentity"><button class="pfMarkBtn" onclick="Portfolio.profile('+i+',-1)" aria-label="编辑品牌 Logo">'+mark(b.logo,b.name)+'</button><div class="pfTitle"><h2>'+esc(b.name)+'</h2><small>'+esc(b.intent||'选择品牌日常，或为一次推广单独建项目。')+'</small></div><div class="pfActions">'+act(b.logo?'编辑品牌':'上传 Logo','profile('+i+',-1)',b.logo?'pencil':'image-plus','outline')+act('新建项目','newProject()','plus','primary')+'</div></div>'+
+   '<div class="pfResources">'+[['创始人 IP','user-round'],['品牌资料','library-big'],['语料库','messages-square']].map(([t,ic],g)=>btn(t+' <small>'+b.items.filter(x=>x.g===g).length+'</small>','go('+(g+4)+')',ic)).join('')+btn('积分 <small>'+(b.base+b.paid)+'</small>','go(7)','coins')+'</div></div>'+
+   '<div class="pfSub"><h2>推广项目</h2>'+(archived?act(unseen?'收起归档':'已归档 '+archived,'toggle()','archive','bare'):'<small>各项目独立保存企划、物料与效果</small>')+'</div>'+
+   '<div class="pfRows">'+row(b,-1)+ps.map((v,n)=>v.archived&&!unseen?'':row(v,n)).join('')+'</div>'+
+   '<div class="pfSub"><h2>当前工作区</h2>'+btn('进入工作台','go(0)','arrow-right','bare')+'</div>'+bar()+
+   '<p class="pfFoot">'+(guest()?'访客新建的内容只保存在当前浏览器。登录后可查看自己的云端品牌。':'品牌和项目用于同一账号下的分类管理。请勿向不同客户共享管理账号。')+'</p></div>'
+ }
+ function fields(file){
+  return (file?'当前文件　'+esc(file.name)+' · 可上传替换':'PNG、JPEG、WebP、MP4、PDF · 最大 64 MB')
+ }
+ function material(i=-1){
+  const m=items()[i]||{}
+  modal(i<0?'添加推广物料':'编辑推广物料',
+   '<p class="muted">保存到　'+esc(fullname())+'</p><label>上传文件（选填）<input type="file" name="upload" accept="'+fileTypes.join(',')+'"><small>'+fields(m.file)+'</small></label>'+
+   '<div class="grid two">'+field('name','物料名称',m.name,'text',true)+field('kind','类型',m.kind||categories[1],categories)+'</div>'+
+   field('text','文案 / 画面要求 / 使用说明',m.text,'area')+field('link','目标链接或素材来源（选填）',m.link,'url')+field('tags','标签（用空格分隔）',m.tags)+
+   '<p class="muted">请使用已获授权的物料。'+(guest()?'仅在本机浏览器保存。':'文件保存在工作区。')+'不会自动发布。</p>',async d=>{
+    const link=url(d.link),name=d.name.trim(),text=d.text.trim(),tags=d.tags.trim()
+    if(!name||name.length>120||text.length>12000||tags.length>500)throw Error('请核对标题、正文和标签长度。')
+    if(!d.upload.size&&!m.file&&!text&&!link)throw Error('请至少添加一个文件、一段文案或一个链接。')
+    const file=d.upload.size?await saveFile(d.upload):m.file
+    const next={uid:m.uid||crypto.randomUUID(),version:crypto.randomUUID(),name,text,tags,kind:d.kind,file,time:now(),link}
+    await change(()=>{if(i<0)(B.materials??=[]).unshift(next);else B.materials[i]=next})
+    filterKind='';term=''
+   },i<0?'保存物料':'保存修改')
+  const form=dlg.querySelector('form').elements
+  form.upload.onchange=()=>{
+   const f=form.upload.files[0];if(!f)return
+   if(!form.name.value.trim())form.name.value=f.name.replace(/\.[a-z0-9]+$/i,'')
+   if(f.type==='video/mp4')form.kind.value='视频素材'
+   if(f.type==='application/pdf')form.kind.value='参考资料'
+  }
+ }
+ const art=(m,large=false)=>m.file?.type?.startsWith('image/')?thumb(m.file):large&&m.file?.type==='video/mp4'?thumb(m.file,true):icon(m.file?.type==='video/mp4'?'clapperboard':m.link?'link':'file-text')
+ function details(i){
+  const m=items()[i];if(!m)return
+  let link=''
+  if(m.link)link='<p><a class="pfUrl" target="_blank" rel="noreferrer noopener" href="'+esc(url(m.link))+'">'+esc(m.link)+'</a></p>'
+  modal('物料详情','<small>'+esc(fullname()+'　/　'+m.kind)+'</small><div class="pfLarge">'+art(m,true)+'</div><h2>'+esc(m.name)+'</h2><p class="pre">'+esc(m.text)+'</p><small>'+esc(m.tags)+'</small>'+link+
+   '<div class="flex">'+(m.file?act('下载原件','file('+i+')','download'):'')+(m.kind!=='品牌标识'&&assetTypes.includes(m.file?.type)?btn('加 Logo','BrandExport.material('+i+')','stamp','outline'):'')+act('编辑','material('+i+')','pencil')+act('用于图文','use('+i+',0)','square-pen','primary')+act('用于视频','use('+i+',4)','video','primary')+act('移出物料库','remove('+i+')','','bare')+'</div>')
+  hydrate()
+ }
+ function use(i,k){
+  const m=items()[i]
+  dlg.close();go(k?2:1);create(k)
+  const form=dlg.querySelector('form').elements
+  form.title.value=m.name
+  form.brief.value=[m.text,m.tags].filter(Boolean).join('\n')
+  if(m.link)form.cta.value=m.link
+  form.promo.value=m.uid
+ }
+ async function remove(i){
+  if(!confirm('从当前物料库移除？已关联的稿件会保留原附件，未发布的稿件需重新核对引用。'))return
+  await change(()=>B.materials.splice(i,1));dlg.close();go(16)
+ }
+ function take(){
+  const shared=root().materials||[]
+  modal('从品牌日常选用','<p class="muted">复制一份到当前项目，后续编辑互不影响。</p>'+shared.map((m,i)=>'<label><input name="m'+i+'" type="checkbox"> '+esc(m.name+' · '+m.kind)+'</label>').join(''),async data=>{
+   const rows=shared.filter((m,i)=>data['m'+i]&&!items().some(v=>v.imported===m.version))
+   if(!rows.length)throw Error('请选择尚未选用的物料版本。')
+   await change(()=>{(B.materials??=[]).unshift(...rows.map(m=>({...m,uid:crypto.randomUUID(),version:crypto.randomUUID(),imported:m.version,time:now()})))})
+   term='';filterKind=''
+  },'复制到项目')
+ }
+ function list(){
+  const rows=items().map((m,i)=>({m,i})).filter(({m})=>(!filterKind||m.kind===filterKind)&&(!term||[m.name,m.text,m.tags,m.link,m.file?.name].join(' ').toLowerCase().includes(term.toLowerCase())))
+  return rows.length?rows.map(({m,i})=>'<button class="pfTile" onclick="Portfolio.details('+i+')"><div>'+art(m)+'</div><span>'+esc(m.kind)+'　·　'+esc(m.time.slice(0,10))+'</span><strong>'+esc(m.name)+'</strong><small>'+esc(m.tags||m.text||m.file?.name||m.link)+'</small></button>').join(''):'<div class="pfEmpty">'+icon('images')+'<h2>'+(items().length?'没有符合条件的物料':'先放入第一份推广物料')+'</h2><p>'+(items().length?'换一个关键词或类型试试。':'上传海报、视频、产品图，或保存可复用的文案与链接。')+'</p></div>'
+ }
+ function shelf(){
+  return '<div class="pfPanel"><div class="pfTop"><div><h1>推广物料</h1><p>'+esc(fullname())+'　/　'+items().length+' 份物料</p></div><div class="pfActions">'+(sub()&&root().materials?.length?act('从品牌选用','take()','folders'):'')+act('添加物料','material()','plus','primary')+'</div></div>'+
+   '<div class="pfBar">'+mark(identity(),B.name)+'<div class="pfTitle"><strong>'+esc((sub()&&!B.logo?'沿用品牌':'当前')+' Logo')+'</strong><small>'+esc(identity()?.name||'上传主标识，供当前工作区使用')+'</small></div><div class="pfActions">'+(identity()?act('下载原件','logo()','download','bare'):'')+act(identity()?'更换 Logo':'上传 Logo','profile()','image-plus')+btn('图 / 视频加 Logo','BrandExport.open()','stamp','primary')+'</div></div>'+
+   '<div class="pfFilter"><input type="search" aria-label="搜索物料" placeholder="搜索名称、标签、文案" value="'+esc(term)+'" oninput="Portfolio.search(this.value)"><select aria-label="物料类型" onchange="Portfolio.select(this.value)"><option value="">全部类型</option>'+opt(categories,filterKind)+'</select></div><div id="pfList">'+list()+'</div></div>'
+ }
+ function refreshList(){$('#pfList').innerHTML=list();hydrate();lucide.createIcons()}
+ function selector(){
+  return items().length?'<label>关联推广物料（选填）<select name="promo"><option value="">不关联</option>'+items().map(m=>'<option value="'+esc(m.uid)+'">'+esc(m.kind+' · '+m.name)+'</option>').join('')+'</select><small>保留文件与版本供审核，不向模型发送附件。</small></label>':''
+ }
+ function stampAsset(d){
+  const m=items().find(x=>x.uid===d.promo)
+  return {promo:m&&{uid:m.uid,version:m.version,name:m.name,file:m.file},brandLogo:identity()}
+ }
+ function references(job,i){
+  const actions=(job.files||[]).map((f,n)=>BrandExport.button(f,i,n,job.files.length>1?'附件 '+(n+1)+' 加 Logo':'加 Logo')).join('')
+  const compose=!actions&&!job.growthId?btn('选素材加 Logo','BrandExport.draft('+i+')','stamp','outline'):''
+  if(!job.promo&&!job.brandLogo&&!actions&&!compose)return ''
+  return '<div class="pfRefs">'+actions+compose+(job.brandLogo?act('创作时的 Logo','jobFile('+i+',true)','download','bare'):'')+(job.promo?job.promo.file?act(esc(job.promo.name),'jobFile('+i+',false)','paperclip','bare'):'<small>物料 · '+esc(job.promo.name)+'</small>':'')+'</div>'
+ }
+ function panel(){
+  if(page===0){
+   const hero=$('.hero')
+   if(!B.campaigns?.length&&!daily()&&hero){
+    hero.querySelector('h1').textContent=B.name+' · 内容工作台'
+    hero.querySelector('p').textContent=B.intent||'先补充推广物料，再策划本期图文与视频。'
+   }
+   hero?.insertAdjacentHTML('afterend',bar())
+  }
+  if(page===5||page===9||page===12&&!daily())$('section').insertAdjacentHTML('afterbegin',bar())
+  if(sub()&&[4,5,6,7].includes(page))$('section').insertAdjacentHTML('afterbegin','<p class="pfFoot">'+esc(root().name)+'　/　此处为品牌共享资料与积分，各项目的推广物料和稿件独立保存。</p>')
+  hydrate()
+ }
+ function defaults(d){
+  d.goal=purpose()
+  if(B.kind)d.kind=B.kind
+  if(B.networks?.length)d.platform=B.networks[0]
+  if(B.intent)d.scene=B.intent
+  if(sub()){d.product=B.name;d.selected=-1;d.claim='';d.proof=''}
+ }
+ return {read,saveFile,validate,download,identity,change,guest,root,items,menu,setActive,enter,profile,newBrand,newProject,panel,center,scopeKey,fullname,sub,daily,site,purpose,shelf,dispose,defaults,
+  archive,toggle(){unseen=!unseen;go(15)},select(k){filterKind=k;refreshList()},search(t){term=t.trim();refreshList()},material,details,take,use,remove,
+  file:i=>download(items()[i].file),logo:()=>download(identity()),jobFile:(i,l)=>download(l?B.jobs[i].brandLogo:B.jobs[i].promo.file),selector,stampAsset,references,
+  changed:j=>j.promo&&!items().some(m=>m.uid===j.promo.uid&&m.version===j.promo.version),
+  resetLocal:()=>indexedDB.deleteDatabase(idbName)}
+})()
+
+// Bake the selected brand artwork into a copy, keeping source files and audio intact.
+const BrandExport=(()=>{
+ const P=Portfolio
+ const places=['左上','上居中','右上','左下','下居中','右下']
+ const can=f=>assetTypes.includes(f?.type)
+ function marks(){
+  const rows=[],seen=new Set()
+  function add(file,name){
+   if(!file?.type.startsWith('image/')||seen.has(file.id))return
+   seen.add(file.id);rows.push({file,name})
+  }
+  add(P.identity(),P.sub()&&B.logo?'项目 Logo':'品牌 Logo')
+  add(P.root().logo,'品牌 Logo')
+  for(const m of P.items().concat(P.sub()?P.root().materials||[]:[]))if(m.kind==='品牌标识')add(m.file,m.name)
+  return rows
+ }
+ function position(w,h,img,s,t,duration){
+  const scale=Math.min(w*s.width/100/img.naturalWidth,h*.42/img.naturalHeight)
+  const width=img.naturalWidth*scale,height=img.naturalHeight*scale,margin=Math.min(w,h)*s.edge/100
+  const x=[margin,(w-width)/2,w-margin-width][s.place%3],y=s.place<3?margin:h-margin-height
+  const fade=s.tail?Math.min(1,Math.max(0,(t-Math.max(0,duration-3))/.25)):1
+  return {width,height,x,y,opacity:s.opacity*fade/100}
+ }
+ function painter(w,h,img,s,duration){
+  const canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  const ctx=canvas.getContext('2d',{alpha:!duration})
+  if(!ctx)throw Error('设备无法创建画布，请缩小素材后再试。')
+  ctx.imageSmoothingQuality='high'
+  return {canvas,ctx,stamp(t){
+   const r=position(w,h,img,s,t,duration)
+   if(!r.opacity)return
+   ctx.save()
+   ctx.globalAlpha=r.opacity
+   ctx.drawImage(img,r.x,r.y,r.width,r.height)
+   ctx.restore()
+  }}
+ }
+ async function encode(file,paint,signal,progress){
+  if(!window.VideoEncoder||!window.VideoDecoder)throw Error('视频导出需要支持视频编码的浏览器，请在电脑端新版 Chrome 中打开。')
+  const M=await import('./mediabunny.js')
+  const input=new M.Input({source:new M.BlobSource(file),formats:[M.MP4]})
+  const output=new M.Output({target:new M.BufferTarget(),format:new M.Mp4OutputFormat()})
+  try{
+   const {canvas,ctx,stamp}=paint
+   const conversion=await M.Conversion.init({input,output,video:{
+    codec:'avc',bitrate:M.QUALITY_HIGH,allowTransformationMetadata:false,forceTranscode:true,
+    processedWidth:canvas.width,processedHeight:canvas.height,
+    process(sample){
+     sample.draw(ctx,0,0,canvas.width,canvas.height)
+     stamp(sample.timestamp)
+     return canvas
+    }
+   }})
+   if(!conversion.isValid||conversion.discardedTracks.length||!(await input.getPrimaryVideoTrack()))
+    throw Error('无法完整保留音视频轨道，请使用 H.264 / AAC 编码的 MP4，在电脑端 Chrome 中导出。')
+   conversion.onProgress=p=>progress(Math.min(99,Math.round(p*100)))
+   signal.throwIfAborted()
+   signal.addEventListener('abort',()=>conversion.cancel().catch(()=>{}),{once:true})
+   await conversion.execute()
+   return new Blob([output.target.buffer],{type:'video/mp4'})
+  }finally{input.dispose()}
+ }
+ function slider(key,label,value,min,max){
+  return '<label><span>'+label+'<output id="be'+key+'Value"></output></span><input type="range" id="be'+key+'" min="'+min+'" max="'+max+'" value="'+value+'"></label>'
+ }
+ function open(original,meta={}){
+  if(document.querySelector('.brandExport'))return
+  const scope=B,logos=marks(),box=document.createElement('dialog')
+  box.className='brandExport'
+  box.setAttribute('aria-label','图 / 视频加 Logo')
+  box.innerHTML='<div class="row"><div><small>'+esc(P.fullname())+'</small><h2>图 / 视频加 Logo</h2></div><button id="beClose" aria-label="关闭合成工具">'+icon('x')+'</button></div>'+
+   '<div class="beGrid"><div class="bePreview"><div class="beStage"><button id="bePick">'+icon('image-plus')+'选择图片或视频<small>PNG、JPEG、WebP 或 MP4 · 64 MB 内</small></button><div id="beFrame" hidden><img id="beOverlay" alt=""></div></div>'+
+   '<div id="beTimeline" hidden><button id="bePlay" aria-label="预览片段">播放</button><input id="beSeek" type="range" min="0" step=".01" value="0" aria-label="视频进度"><small id="beClock"></small></div>'+
+   '<div class="beInfo"><small id="beInfo">保留原件，另存副本</small><button id="beReplace" hidden>换素材</button></div>'+
+   '<input type="file" hidden id="beSource" accept="image/png,image/jpeg,image/webp,video/mp4"></div>'+
+   '<div class="beControls"><fieldset><label>使用标识<select id="beLogo">'+logos.map(({name},i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('')+'<option value="once">本次上传</option></select></label>'+
+   '<label id="beUpload" hidden>选择 Logo，建议透明 PNG<input type="file" id="beCustom" accept="image/png,image/jpeg,image/webp"></label>'+
+   '<div class="bePlaces" role="group" aria-label="标识位置">'+places.map((name,i)=>'<button data-place="'+i+'">'+name+'</button>').join('')+'</div>'+
+   slider('Width','标识宽度',14,5,70)+slider('Opacity','不透明度',100,10,100)+slider('Edge','边距',4,0,15)+
+   '<label id="beWhen" hidden>显示时段<select id="beMode"><option value="all">全程显示</option><option value="tail">仅片尾 3 秒 · 淡入</option></select></label><button id="beRemember" type="button" hidden></button></fieldset>'+
+   '<small id="beHint"></small><div id="beStatus" role="status" aria-live="polite"></div><progress hidden max="100" value="0" aria-label="合成进度"></progress>'+
+   '<button id="beBuild" class="primary" disabled>生成带 Logo 的副本</button><div id="beDone" hidden><a class="outline" id="beDownload">下载</a><button class="primary" id="beSave">存入成品库</button></div></div></div>'
+  document.body.append(box);lucide.createIcons({root:box})
+  box.showModal()
+  const q=id=>box.querySelector('#be'+id),frame=q('Frame'),controls=box.querySelector('fieldset'),progress=box.querySelector('progress')
+  const urls=new Set(), link=blob=>{const url=URL.createObjectURL(blob);urls.add(url);return url}
+  function drop(url){if(urls.delete(url))URL.revokeObjectURL(url)}
+  let source,sourceFile,media,logo,logoFile,markRef,video=false,place=2,w,h,duration=0,result,task,writing=false
+  let version=0,logoVersion=0,ready=false
+  const status=(msg='',bad=false)=>{q('Status').textContent=msg;q('Status').classList.toggle('beError',bad)}
+  const prefs=()=>({place,width:+q('Width').value,opacity:+q('Opacity').value,edge:+q('Edge').value,tail:video&&q('Mode').value==='tail'})
+  const valid=()=>!!(ready&&logo&&sourceFile&&media)
+  function reset(){
+   if(result){drop(q('Download').href);q('Download').removeAttribute('href');result=null}
+   if(!valid())q('Remember').hidden=true
+   q('Done').hidden=true;q('Build').hidden=false;q('Build').disabled=!valid()||!!task
+  }
+  function paint(){
+   if(!box.open||!ready)return
+   if(video){
+    q('Seek').value=media.currentTime
+    q('Clock').textContent=media.currentTime.toFixed(1)+' / '+duration.toFixed(1)+' 秒'
+   }
+   if(!logo)return
+   const r=position(w,h,logo,prefs(),media.currentTime||0,duration)
+   Object.assign(q('Overlay').style,{left:r.x/w*100+'%',top:r.y/h*100+'%',width:r.width/w*100+'%',height:r.height/h*100+'%',opacity:r.opacity})
+  }
+  function refresh(){
+   reset()
+   for(const b of controls.querySelectorAll('[data-place]'))b.setAttribute('aria-pressed',String(+b.dataset.place===place))
+   for(const k of ['Width','Opacity','Edge'])q(k+'Value').value=q(k).value+'%'
+   q('Remember').hidden=!valid()
+   if(valid()){rememberLabel();status()}
+   paint()
+  }
+  function cancel(e){if(writing){e.preventDefault();return}box.close()}
+  q('Close').onclick=cancel;box.oncancel=cancel
+  box.onclose=()=>{
+   task?.abort()
+   if(video)media?.pause()
+   urls.forEach(drop);box.remove()
+  }
+  function playback(){
+   if(!box.open||!video||!ready)return
+   paint()
+   if(!media.paused)requestAnimationFrame(playback)
+  }
+  q('Play').onclick=()=>{if(ready&&video)media.paused?media.play().catch(()=>status('暂时无法播放，请拖动进度条预览。',true)):media.pause()}
+  q('Seek').oninput=()=>{if(ready&&video){media.currentTime=+q('Seek').value;paint()}}
+  const tailView=()=>{if(ready&&video){media.pause();media.currentTime=prefs().tail?Math.max(0,duration-1):0}}
+  q('Mode').onchange=()=>{tailView();refresh()}
+  controls.querySelectorAll('input[type=range]').forEach(el=>el.oninput=refresh)
+  controls.querySelectorAll('[data-place]').forEach(el=>el.onclick=()=>{place=+el.dataset.place;refresh()})
+  const format=()=>video?'video':'image'
+  const rememberLabel=()=>q('Remember').textContent='记住'+(P.sub()?'本项目':'本品牌')+(video?'视频':'图片')+'样式'
+  q('Remember').onclick=async()=>{
+   if(busy||writing||task||!valid()||B!==scope)return
+   writing=true;busy=true;lock(true);q('Close').disabled=true
+   try{
+    const style={...prefs(),mark:q('Logo').value==='0'?'':markRef?.id||''}
+    await P.change(()=>{(scope.logoStyles??={})[format()]=style})
+    status('样式已保存。下次为'+(video?'视频':'图片')+'加 Logo 时自动套用。'+(markRef?'':'本次上传的标识不保存。'))
+   }catch(e){status(e.message,true)}
+   finally{busy=false;writing=false;lock(false);q('Close').disabled=false}
+  }
+  function restore(style){
+   if(!style)return
+   if(places[style.place])place=style.place
+   q('Width').value=style.width;q('Opacity').value=style.opacity;q('Edge').value=style.edge
+   if(video)q('Mode').value=style.tail?'tail':'all'
+  }
+  async function pickLogo(){
+   const n=++logoVersion
+   const selected=logos[+q('Logo').value]
+   q('Upload').hidden=!!selected
+   if(logo)drop(logo.src)
+   logo=null;q('Overlay').hidden=true;reset()
+   try{
+    const blob=selected?await P.read(selected.file):q('Custom').files[0]
+    if(!blob)return
+    await P.validate(blob,true)
+    if(!box.open||logoVersion!==n)return
+    const img=new Image();img.src=link(blob);await img.decode()
+    if(!box.open||logoVersion!==n)return
+    logo=img;logoFile=blob;markRef=selected?.file
+    q('Overlay').src=logo.src;q('Overlay').hidden=false
+    const wide=img.naturalWidth>img.naturalHeight*2
+    q('Width').value=wide?42:14;place=wide?4:2
+    if(ready){
+     const style=scope.logoStyles?.[format()]
+     if(selected&&style&&(style.mark?style.mark===markRef.id:selected===logos[0]))restore(style)
+    }
+    refresh()
+   }catch(e){if(logoVersion===n)status('Logo 加载失败。'+e.message,true)}
+  }
+  q('Logo').onchange=pickLogo;q('Custom').onchange=pickLogo
+  async function pickSource(f){
+   if(!f)return
+   const n=++version
+   if(video)media?.pause()
+   if(media){drop(media.src);media.remove();media=null}
+   ready=false;reset();frame.hidden=q('Timeline').hidden=q('When').hidden=true;q('Pick').hidden=false
+   status('正在读取素材…')
+   try{
+    if(!can(f))throw Error('请选择图片或 MP4。')
+    const blob=f.id?await P.read(f):f
+    await P.validate(blob)
+    if(version!==n||!box.open)return
+    const newVideo=f.type==='video/mp4'
+    if(source&&newVideo!==video){
+     const wide=logo&&logo.naturalWidth>logo.naturalHeight*2
+     place=wide?4:2;q('Width').value=wide?42:14;q('Edge').value=4;q('Opacity').value=100;q('Mode').value='all'
+     if(q('Logo').value!=='once'&&q('Logo').value!=='0'){q('Logo').value='0';await pickLogo()}
+     if(version!==n||!box.open)return
+    }
+    source=f;sourceFile=blob;video=newVideo
+    const el=media=document.createElement(video?'video':'img')
+    if(video){
+     el.muted=true;el.playsInline=true;el.preload='auto'
+     await new Promise((resolve,reject)=>{
+      el.onloadeddata=resolve;el.onerror=()=>reject(Error('无法解码，请换用 H.264 格式的 MP4。'))
+      el.src=link(blob)
+     })
+    }else{el.src=link(blob);await el.decode()}
+    if(version!==n||!box.open)return
+    duration=video?el.duration:0;w=video?el.videoWidth:el.naturalWidth;h=video?el.videoHeight:el.naturalHeight
+    if(!w||!h||video&&(!Number.isFinite(duration)||duration<=0))throw Error('无法读取尺寸或时长。')
+    if(video){
+     const scale=Math.min(1,1920/Math.max(w,h),1080/Math.min(w,h))
+     w=Math.max(2,Math.round(w*scale/2)*2);h=Math.max(2,Math.round(h*scale/2)*2)
+     q('Seek').max=duration
+     el.onseeked=paint;el.ontimeupdate=paint
+     el.onplay=()=>{q('Play').textContent='暂停';playback()}
+     el.onpause=()=>q('Play').textContent='播放'
+    }
+    frame.style.aspectRatio=w+'/'+h;frame.style.setProperty('--ar',w/h)
+    frame.prepend(el);frame.hidden=false;q('Pick').hidden=true;q('Replace').hidden=false
+    q('Timeline').hidden=q('When').hidden=!video
+    q('Info').textContent=(video?'MP4':'PNG')+'　'+w+' × '+h+(video?'　静音预览 · 导出保留原声':'　原始尺寸')
+    q('Hint').textContent=(f.id?'请检查原件是否已有标识。':'')+(P.guest()?'访客成品只保存在本机浏览器。':'存入成品库后为待审核，原件不变。')
+    ready=true
+    const style=scope.logoStyles?.[format()]
+    if(style&&q('Logo').value!=='once'){
+     const index=Math.max(0,logos.findIndex(m=>m.file.id===style.mark))
+     if(index!==+q('Logo').value){q('Logo').value=String(index);await pickLogo()}
+     if(version!==n||!box.open)return
+     restore(style)
+    }
+    if(!q('Status').classList.contains('beError'))status()
+    tailView();refresh()
+   }catch(e){if(n===version)status(e.message,true)}
+  }
+  q('Pick').onclick=q('Replace').onclick=()=>q('Source').click()
+  q('Source').onchange=()=>{const f=q('Source').files[0];q('Source').value='';pickSource(f)}
+  function lock(value){
+   controls.disabled=q('Replace').disabled=q('Build').disabled=q('Save').disabled=value
+  }
+  const title=()=>String((source===original||!original&&meta.k!=null)&&meta.title||source.name.replace(/\.[^.]*$/,'')).slice(0,96)+' · '+scope.name
+  q('Build').onclick=async()=>{
+   if(!valid()||task)return
+   if(video)media.pause()
+   const operation=task=new AbortController()
+   lock(true);status('正在合成…')
+   try{
+    const paint=painter(w,h,logo,prefs(),duration)
+    let blob
+    if(video){
+     progress.value=0;progress.hidden=false
+     blob=await encode(sourceFile,paint,operation.signal,n=>{progress.value=n;status('正在合成视频　'+n+'%')})
+    }else{
+     paint.ctx.drawImage(media,0,0,w,h);paint.stamp(0)
+     blob=await new Promise(resolve=>paint.canvas.toBlob(resolve,'image/png'))
+    }
+    if(!box.open)return
+    if(!blob?.size)throw Error('合成失败，请换用较小的文件。')
+    const ext=video?'mp4':'png'
+    result=new File([blob],title().replace(/[\\/:*?"<>|]/g,'-')+'.'+ext,{type:blob.type})
+    const a=q('Download');a.href=link(result);a.download=result.name;a.textContent='下载 '+ext.toUpperCase()
+    q('Build').hidden=true;q('Done').hidden=false
+    q('Save').hidden=result.size>64*1024**2
+    status(q('Save').hidden?'副本超过 64 MB，请直接下载。':'已合成　'+(result.size/1024**2).toFixed(2)+' MB · 调整参数可重新生成')
+   }catch(e){if(box.open)status('未生成副本。'+e.message,true)}
+   finally{task=null;progress.hidden=true;lock(false)}
+  }
+  q('Save').onclick=async()=>{
+   if(!result||writing||busy||B!==scope)return
+   if(dlg.open&&dlg.querySelector('[name=title]')&&!confirm('保存副本后将关闭编辑窗口，未保存的文字修改会丢失。继续吗？'))return
+   writing=true;busy=true;lock(true);q('Close').disabled=true;status('正在保存…')
+   try{
+    const info=source===original||!original&&meta.k!=null?meta:{},s=prefs()
+    const file=await P.saveFile(result),brandLogo=markRef||await P.saveFile(logoFile,true)
+    if(B!==scope||!box.open)throw Error('工作区已切换，请重新打开。')
+    const desc=places[s.place]+' · 宽度 '+s.width+'% · 不透明度 '+s.opacity+'% · 边距 '+s.edge+'%'+(video?(s.tail?' · 片尾 3 秒':' · 全程'):'')
+    await P.change(()=>scope.jobs.unshift({
+     title:title(),k:info.k!=null&&(info.k>=4)===video?info.k:(video?7:2),creative:video&&!!(info.creative||info.key),s:1,time:now(),
+     model:'Logo 合成',files:[file],brandLogo,stamp:s,text:info.caption||info.text||info.title||title(),
+     tags:info.tags,caption:info.caption,spec:desc,refs:[P.fullname(),source.name,brandLogo.name].join(' / '),
+     promo:info.promo,sources:info.sources
+    }))
+    box.close();if(dlg.open)dlg.close();go(12,P.daily()?'private':video?'video':'image')
+   }catch(e){status('未存入成品库。'+e.message,true)}
+   finally{writing=false;busy=false;lock(false);q('Close').disabled=false}
+  }
+  refresh();pickLogo();if(original)pickSource(original)
+ }
+ return {open,
+  button:(f,i,n,label='加 Logo')=>can(f)?btn(label,'BrandExport.job('+i+','+n+')','stamp','outline'):'',
+  job(i,n){const j=B.jobs[i];open(j.files[n],j)},
+  draft(i){const j=B.jobs[i];open(can(j.promo?.file)&&j.promo.file.id!==j.brandLogo?.id?j.promo.file:null,j)},
+  day(i){const row=XS.session.lib.dailyArtwork[i];open(row.file,row)},
+  material(i){const m=P.items()[i];open(m.file,{...m,title:m.name,promo:P.stampAsset({promo:m.uid}).promo})},
+  download(id){const f=B.jobs.flatMap(j=>j.files||[]).find(f=>f.id===id);if(f)P.download(f)}
+ }
+})()

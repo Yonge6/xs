@@ -48,11 +48,12 @@ function fill(){
  records=[...films,...art];
  const hidden=records.filter(v=>v.hidden).length;
  $('#stats').innerHTML=[
-  ['gallery-horizontal-end','公开作品',records.length-hidden,'gallery.html#films'],
-  ['clapperboard','创意短片',films.filter(v=>!v.hidden).length,'gallery.html#films'],
-  ['images','每日一图',art.filter(v=>!v.hidden).length,'gallery.html#art'],
+  ['gallery-horizontal-end','公开作品',records.length-hidden,'#catalog'],
+  ['clapperboard','创意短片',films.filter(v=>!v.hidden).length,'#catalog'],
+  ['images','每日一图',art.filter(v=>!v.hidden).length,'#catalog'],
   ...(admin?[[ 'eye-off','已隐藏',hidden,'#hidden']]:[])
  ].map(([symbol,name,n,href])=>'<a href="'+href+'"><span>'+icon(symbol)+name+'</span><b>'+n+'</b>'+icon('arrow-up-right')+'</a>').join('');
+ for(const [i,el] of [...document.querySelectorAll('#stats a[href="#catalog"]')].entries())el.onclick=()=>{filter=i;$('#keyword').value='';paint()}
  const switchHidden=$('a[href="#hidden"]');
  if(switchHidden)switchHidden.onclick=e=>{e.preventDefault();filter=3;paint();$('#catalog').scrollIntoView({behavior:'smooth'})};
  $('#catalog').hidden=false;
@@ -103,9 +104,69 @@ async function initAdmin(){
  if(admin){$('#exit').onclick=XS.leave;$('#password').onclick=()=>signIn(true)}
  else $('#login').onclick=()=>signIn(false);
  $('#actions').innerHTML='<a class="border" href="./#14">'+icon('chart-no-axes-combined')+'流量增长</a><a class="border" href="./#5">'+icon('library-big')+'品牌资料</a><a class="border" href="./#3">'+icon('clipboard-check')+'内容审核</a><a class="border" href="./#7">'+icon('coins')+'积分流水</a>';
- fill();
- await flow.start();
+ const state=admin?(await XS.request('workspace')).state:XS.guest()
+ const brand=state?.brands[state.active],proj=brand?.projects?.find(x=>x.uid===brand.currentProject&&!x.archived)
+ const selected=proj||brand
+ $('#actions').insertAdjacentHTML('afterbegin','<a class="border" href="./#15">'+icon('panels-top-left')+'品牌与项目</a><a class="border" href="./#16">'+icon('images')+'推广物料</a>')
+ if(brand&&(state.active!==0||proj)){
+   window.managedScope=brand.name+(proj?' / '+proj.name:'')
+   $('#mode').textContent=window.managedScope+(admin?' · 管理员工作区':' · 本机体验')
+   $('#daily').hidden=true
+   $('#stats').innerHTML=[['品牌资料',brand.items.length,5],['推广物料',selected.materials?.length||0,16],['待审核',selected.jobs.filter(j=>j.s===1).length,3],['已登记发布',selected.jobs.filter(j=>j.result).length,11]].map(([t,n,k])=>'<a href="./#'+k+'"><span>'+t+'</span><b>'+n+'</b>'+icon('arrow-right')+'</a>').join('')
+   $('#catalog').hidden=false
+   $('#catalog').innerHTML='<h2>'+esc(window.managedScope)+' · 成品库</h2>'
+   workspaceFiles(selected,true)
+   refresh()
+ }else{
+   fill()
+   workspaceFiles(selected,false)
+   await flow.start()
+ }
+ if(location.hash==='#catalog')$('#catalog').scrollIntoView()
+
  if(online&&!admin&&location.hash==='#login')signIn(false);
 }
 const flow=createDaily($('#daily'),{dialog,modal,note,edit,signIn:()=>{location.hash='daily';signIn(false)},refresh,fill,items:()=>records});
 initAdmin().catch(e=>{$('#mode').textContent=e.message});
+
+function workspaceFiles(scope,standalone){
+ const entries=(scope?.jobs||[]).flatMap(j=>(j.files||[]).filter(f=>/^[gp]-[a-f0-9-]{36}$/.test(f.id)).map(f=>({j,f})))
+ if(!entries.length){
+  if(standalone)$('#catalog').insertAdjacentHTML('beforeend','<p class="empty">当前项目尚无成品附件。</p>')
+  return
+ }
+ const panel=document.createElement(standalone?'div':'details')
+ panel.innerHTML=(standalone?'<p>仅当前工作区可见，点击预览或下载。</p>':'<summary>我的成品 · '+entries.length+' 份私有附件</summary>')+entries.map(({j,f},i)=>'<p><button class="border" data-proof="'+i+'">'+icon(f.type==='video/mp4'?'film':'image')+esc(j.title)+' · '+esc(['草稿','待审核','已通过','需修改'][j.s])+'</button></p>').join('')
+ if(standalone)$('#catalog').append(panel);else $('#catalog .line').after(panel)
+ panel.onclick=async e=>{
+  const button=e.target.closest('[data-proof]');if(!button)return
+  const {j,f}=entries[+button.dataset.proof]
+  button.disabled=true
+  try{
+   let file
+   if(f.id.startsWith('g-')&&!XS.session.admin){
+    file=await new Promise((resolve,reject)=>{
+     const req=indexedDB.open('xs-guest-assets-1',1)
+     req.onupgradeneeded=()=>req.transaction.abort()
+     req.onerror=()=>reject(Error('请在原浏览器中查看。'))
+     req.onsuccess=()=>{
+      const db=req.result,tx=db.transaction('files','readonly'),read=tx.objectStore('files').get(f.id)
+      tx.oncomplete=()=>{db.close();resolve(read.result)}
+      tx.onabort=()=>{db.close();reject(Error('未能读取本机文件。'))}
+     }
+    })
+   }else if(XS.session.admin&&f.id.startsWith('p-')){
+    const response=await fetch(XS.asset(f.id),{cache:'no-store'})
+    if(response.ok)file=await response.blob()
+   }
+   if(!file)throw Error('无法读取附件，请检查当前工作区。')
+   if(dialog.open)return
+   const isImage=['image/png','image/jpeg','image/webp'].includes(f.type),video=f.type==='video/mp4'
+   const url=URL.createObjectURL(new Blob([file],{type:video||isImage?f.type:'application/octet-stream'}))
+   const preview=isImage?'<img src="'+url+'" alt="">':video?'<video controls playsinline src="'+url+'"></video>':''
+   modal('我的成品',preview+'<h3>'+esc(j.title)+'</h3><p class="copy">'+esc(j.caption||j.text)+'</p><a class="border" download="'+esc(f.name)+'" href="'+url+'">'+icon('download')+'下载副本</a>','关闭',async()=>{})
+   dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
+  }catch(e){note(e.message)}finally{button.disabled=false}
+ }
+ refresh()
+}

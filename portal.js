@@ -35,7 +35,7 @@ const XS = (() => {
   }
   function reset(){
     if(!confirm('清空当前浏览器中的访客资料和稿件，恢复一休案例？'))return;
-    localStorage.removeItem(guestKey);location.replace('./');
+    localStorage.removeItem(guestKey);Portfolio.resetLocal();location.replace('./');
   }
   async function save(data){
     if(session.admin)return request('workspace',data);

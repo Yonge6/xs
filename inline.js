@@ -28,7 +28,7 @@ function dayDetail(i,edit=false){
  const row=XS.session.lib.dailyArtwork[i];if(!row)return;
  const photo='<img class="dailyZoom" src="'+XS.asset(row.file.id)+'" alt="">';
  if(!edit){
-  modal('每日一图 · '+esc(row.day),photo+'<h3>'+esc(row.title)+'</h3><p class="pre">'+esc(row.caption)+'</p><div class="flex"><a class="outline" download="'+esc(row.file.name)+'" href="'+XS.asset(row.file.id)+'">下载图片</a>'+btn('复制文案','copyDailyText('+i+')','copy')+btn('生成渠道链接','dlg.close();Growth.open(3);Growth.campaign('+i+')','link')+(XS.session.admin?btn('编辑成品','dayDetail('+i+',true)','pencil'):'')+'</div>');
+  modal('每日一图 · '+esc(row.day),photo+'<h3>'+esc(row.title)+'</h3><p class="pre">'+esc(row.caption)+'</p><div class="flex"><a class="outline" download="'+esc(row.file.name)+'" href="'+XS.asset(row.file.id)+'">下载图片</a>'+btn('加 Logo','BrandExport.day('+i+')','stamp','outline')+btn('复制文案','copyDailyText('+i+')','copy')+btn('生成渠道链接','dlg.close();Growth.open(3);Growth.campaign('+i+')','link')+(XS.session.admin?btn('编辑成品','dayDetail('+i+',true)','pencil'):'')+'</div>');
   return
  }
  modal('编辑成品',photo+field('title','标题',row.title,'text',true)+field('caption','发布文案及 #话题标签',row.caption,'area',true)+

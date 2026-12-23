@@ -7,7 +7,7 @@
     <link rel="icon" href="mark.svg">
     <script>
       if (['#art','#saved','#films'].includes(location.hash) || new URLSearchParams(location.search).has("film"))
-        location.replace("./gallery.html"+location.search+location.hash);
+        history.replaceState(null,"",location.pathname+location.search+"#12/"+({"#art":"image","#saved":"saved"}[location.hash]||"video"));
     </script>
     <title>溪山文化 · 内容工作台</title>
     <link rel="stylesheet" href="./style.css" />
@@ -25,7 +25,7 @@
     <script src="./portal.js"></script><script src="./app.js"></script>
     <script src="./studio.js"></script>
     <script src="./experience.js"></script>
-    <script src="./daily.js"></script><script src="./inline.js"></script><script src="./growth.js"></script>
+    <script src="./daily.js"></script><script src="./inline.js"></script><script src="./growth.js"></script><script src="./shelf.js"></script>
     <script>
       init().catch(e => {
         document.querySelector("section").innerHTML = '<div class="box"><h1>工作区暂时无法加载</h1><p></p><a href="gallery.html#films">浏览成品库</a>　<button onclick="location.reload()">重新加载</button></div>';

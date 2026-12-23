@@ -69,7 +69,7 @@ const nav = [
     "工作区设置",
     "内容企划",
     "发布复盘",
-    "成品库","每日自动化","流量增长",
+    "成品库","每日自动化","流量增长", "品牌与项目", "推广物料",
   ],
   icons = [
     "layout-dashboard",
@@ -84,7 +84,7 @@ const nav = [
     "settings-2",
     "layers",
     "chart-no-axes-combined",
-    "gallery-horizontal-end","calendar-clock","chart-no-axes-combined",
+    "gallery-horizontal-end","calendar-clock","chart-no-axes-combined", "panels-top-left", "images",
   ];
 const types = [
     "小红书笔记",
@@ -235,6 +235,7 @@ async function api(path,data) {
     state={rev:0,active:0,brands:[starter]};
     if(session.admin)state.rev=(await XS.save(state)).rev;
   }
+  if(!session.admin&&state.brands[0].logo===undefined)state.brands[0].logo={id:'xs-public-yixiu',type:'image/png',name:'一休冥想.png'};
   return {state,models:[],channels:[]};
 }
 function mountPortal(){
@@ -243,14 +244,14 @@ function mountPortal(){
   const header=document.querySelector('header');
   const group=header.querySelector('.flex:last-child');
   group.innerHTML='<button class="spaceMode" onclick="go(9)" title="查看保存方式">'+icon(admin?'cloud-check':'monitor')+'<span>'+(admin?'管理员 · 云端保存':'访客体验 · 本机保存')+'</span></button>'+
-    '<a class="spaceLink" href="gallery.html#films">'+icon('gallery-horizontal-end')+'成品库</a>'+
+    btn('成品库','go(12)','gallery-horizontal-end','spaceLink')+
     '<a class="spaceLink dark" href="admin.html">'+icon('settings-2')+'管理后台</a>'+
     (admin?'<button aria-label="退出登录" title="退出登录" onclick="XS.leave()">'+icon('log-out')+'</button>':'');
   header.querySelector('.mobile').setAttribute('aria-label','打开工作台菜单');
   const aside=document.querySelector('aside');
   aside.querySelector('.logo').innerHTML='<img width="39" height="39" src="mark.svg" alt=""><div>溪山文化<small>XISHAN STUDIO</small></div>';
   aside.querySelector('.grow').insertAdjacentHTML('beforebegin','<a class="manageSide" href="admin.html">'+icon('shield-check')+'管理后台</a>');
-  if(page===0&&S.active===0){
+  if(page===0&&Portfolio.daily()){
     const videos=XS.session.lib.videoArchive.filter(v=>!v.hidden), art=XS.session.lib.dailyArtwork.filter(v=>!v.hidden);
     const title=document.querySelector('.hero h1');
     if(!B.campaigns?.length){
@@ -260,7 +261,7 @@ function mountPortal(){
     }
     document.querySelector('.workstrip').insertAdjacentHTML('afterend',
       '<div class="shelfLinks">'+[['创意短片',videos,'films','clapperboard'],['每日一图',art,'art','images']].map(([name,rows,hash,symbol])=>
-        '<a href="gallery.html#'+hash+'"><span class="shelfInfo">'+icon(symbol)+'<strong>'+name+'</strong><small>'+rows.length+(hash==='art'?' 张':' 支')+'</small></span>'+
+        '<a href="#12/'+(hash==='art'?'image':'video')+'"><span class="shelfInfo">'+icon(symbol)+'<strong>'+name+'</strong><small>'+rows.length+(hash==='art'?' 张':' 支')+'</small></span>'+
         '<span class="shelfCovers">'+rows.slice(0,4).map(r=>'<img loading="lazy" alt="" src="'+XS.asset((r.thumb||r.file).id)+'">').join('')+'</span>'+icon('arrow-up-right')+'</a>').join('')+'</div>');
     const recent=art[0];
     document.querySelector('.shelfLinks').insertAdjacentHTML('afterend',
@@ -290,7 +291,7 @@ function settings(){
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('aside').classList.remove('show')});
 window.addEventListener('unhandledrejection',e=>{if(e.reason?.message)alert(e.reason.message)});
 window.addEventListener('hashchange',()=>{
-  if(['#art','#saved','#films'].includes(location.hash))location.replace('./gallery.html'+location.hash);
+  if(['#art','#saved','#films'].includes(location.hash))go(12,location.hash==='#saved'?'saved':location.hash==='#art'?'image':'video');
 });
 
 const sync = async () => {
@@ -302,7 +303,7 @@ async function init() {
   channels = d.channels;
   models = d.models;
   S = d.state || { rev: 0, active: 0, brands: [demo()] };
-  B = S.brands[S.active];
+  Portfolio.setActive();
   if (!d.state) await sync();
   await renew();
   if(/^#14\/[1-4]$/.test(location.hash))return Growth.open(+location.hash.slice(-1));
@@ -351,12 +352,11 @@ function modal(title, html, fn, submit = "保存") {
   dlg.scrollTop = 0;
 }
 function go(p, pane = "daily") {
-  if (p===12 && S.active===0 && pane!=="private") {location.href="./gallery.html#films"; return}
-  galleryPane = p === 12 && ["video","image"].includes(pane) ? pane : "daily";
+  galleryPane = p === 12 && ["video","image","saved","private"].includes(pane) ? pane : "daily";
   filmFilter = "";
   if (p !== 10) studioDraft = null;
   if (p !== 11) reviewFilter = "";
-  page = nav[p] && !(p===13 && S.active!==0) ? p : 0;
+  page = nav[p] && !(p===13 && !Portfolio.daily()) ? p : 0;
   location.replace("#" + page + (galleryPane === "daily" ? "" : "/" + galleryPane));
   cat = -1;
   filter = "";
@@ -365,7 +365,7 @@ function go(p, pane = "daily") {
     '<div class="logo">' +
     icon("mountain-snow") +
     "<div>溪山文化<small>XISHAN CULTURE</small></div></div>" +
-    [0,14,10,3,12,...(S.active===0?[13]:[]),11,1,2,4,5,6,7,8,9]
+    [0,15,14,16,10,3,12,...(Portfolio.daily()?[13]:[]),11,1,2,4,5,6,7,8,9]
       .map(
         (i) =>
           (({
@@ -393,18 +393,6 @@ function go(p, pane = "daily") {
       "menu",
       "mobile",
     ) +
-    '<span class="desktop">' +
-    icon("panels-top-left") +
-    '</span><select aria-label="切换品牌" onchange="switchBrand(this.selectedIndex)">' +
-    opt(
-      S.brands.map((b) => b.name),
-      B.name,
-    ) +
-    "</select>" +
-    btn("", "addBrand()", "circle-plus").replace(
-      "<button ",
-      '<button aria-label="新建品牌" title="新建品牌" ',
-    ) +
     '</div><div class="flex"><small class="desktop">本地工作区</small>' +
     btn(String(B.base + B.paid), "go(7)", "coins") +
     '<span class="avatar">溪</span></div>';
@@ -412,30 +400,8 @@ function go(p, pane = "daily") {
   mountPortal();
   window.scrollTo(0, 0);
 }
-async function switchBrand(i) {
-  studioDraft = null;
-  reviewFilter = "";
-  businessView = 0;
-  B = S.brands[(S.active = i)];
-  await sync();
-  await renew();
-  go(page);
-}
-function addBrand() {
-  modal(
-    "创建品牌",
-    field("name", "品牌名称", "", "text", true) +
-      "<p>独立保存资料与账本，赠送 300 体验积分。</p>",
-    async (d) => {
-      if (!d.name.trim() || S.brands.some((b) => b.name === d.name.trim()))
-        throw Error("请填写未使用的名称");
-      B = brand(d.name.trim());
-      S.active = S.brands.push(B) - 1;
-      page = 0;
-      await sync();
-    },
-  );
-}
+function switchBrand(i){return Portfolio.enter(i)}
+function addBrand(){Portfolio.newBrand()}
 const head = (t, s) => "<h1>" + t + '</h1><p class="muted">' + s + "</p>",
   table = (h, rows) =>
     '<div class="box table"><table><thead><tr>' +
@@ -561,11 +527,12 @@ function landscape() {
   }
 }
 function render() {
-  stopInlineDaily();
+  stopInlineDaily();Shelf.dispose();
   releasePreviews();
-  $("section").innerHTML =
+  Portfolio.dispose();
+  $("section").innerHTML = page===15 ? Portfolio.center() : page===16 ? Portfolio.shelf() :
     page===13 ? dailyScreen() : page===14 ? growthScreen() : page === 12
-      ? gallery()
+      ? (Portfolio.daily() ? Shelf.screen() : gallery())
       : page === 10
         ? studio()
         : page === 11
@@ -607,7 +574,9 @@ function render() {
   if (page === 10 && studioDraft) bindStudio();
   if(page===13)startInlineDaily();
   if(page===14)mountGrowth();
-  if (page === 12) loadPreviews();
+  if(page===12&&Portfolio.daily()) Shelf.mount();else if(page===12)loadPreviews();
+  Portfolio.panel();
+  Portfolio.menu();
   landscape();
   lucide.createIcons();
 }
@@ -840,7 +809,7 @@ function create(k) {
       '<details open><summary>勾选引用资料 · 只显示已确认且未过期的条目</summary><div style="max-height:145px;overflow:auto">' +
       (eligible || "暂无可选资料") +
       "</div></details><br>" +
-      field("model", "文案与脚本引擎", "", ["本地模板（免费）", ...models]) +
+      Portfolio.selector() + field("model", "文案与脚本引擎", "", ["本地模板（免费）", ...models]) +
       "<small>API 草稿 " +
       rates[k] +
       " 积分。只发送选题、要求和选中条目的正文，请先去除个人信息。人类图仅通过已确认的表达底色参与。</small>",
@@ -940,6 +909,7 @@ function create(k) {
         ]);
       }
       B.jobs.unshift({
+        ...Portfolio.stampAsset(d),
         title: d.title,
         k,
         s: 0,
@@ -973,10 +943,10 @@ function edit(i) {
       '</small><details><summary>创作要求与引用</summary><p class="pre">' +
       esc((j.spec || "") + "\n" + j.refs) +
       "</p></details>" +
-      reviewChecks(j) +
+      Portfolio.references(j,i) + reviewChecks(j) +
       mediaPanel(i) +
       filesPanel(j) +
-      (j.creative?'<details><summary>成品配文与话题标签</summary><p class="pre">'+esc(j.caption)+'</p><a href="admin.html">前往成品管理</a></details>':"") + field("title", "标题", j.title, "text", true) +
+      (j.creative?'<details><summary>成品配文与话题标签</summary><p class="pre">'+esc(j.caption)+'</p></details>':"") + field("title", "标题", j.title, "text", true) +
       field("text", "内容", j.text, "area", true) +
       field("note", "审核意见", j.note) +
       field(

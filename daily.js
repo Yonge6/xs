@@ -18,7 +18,7 @@ function createDaily(root, options){
     <div class="journey"><div><b>08:30</b><strong>每日出图</strong><p>生成一张品牌日图，核对画面与品牌标识。</p></div>
     <div><b>定稿后</b><strong>自动入库</strong><p>同一张图匹配四份平台文案，校验后收录到成品库。</p></div>
     <div><b>20:30</b><strong>发布与核验</strong><p>核对平台排期、账号与公开链接，逐个平台记录结果。</p></div></div>
-    <div class="flowFoot"><p>北京时间　·　Instagram / Pinterest / TikTok / YouTube</p><a href="gallery.html#art">浏览每日一图 ${icon('arrow-up-right')}</a></div>`;
+    <div class="flowFoot"><p>北京时间　·　Instagram / Pinterest / TikTok / YouTube</p><a href="#catalog">浏览每日一图 ${icon('arrow-up-right')}</a></div>`;
     root.querySelector('#enterDaily').onclick=()=>{signIn(false)};
     footer();refresh();
   }
@@ -53,7 +53,7 @@ function createDaily(root, options){
        }).join('')}
       </div>
      </div>
-     <div class="flowFoot"><p>平台状态取自原任务的核验记录。成品入库不代表已在社媒发布。</p><a href="gallery.html#art">查看每日一图 ${icon('arrow-up-right')}</a></div>`;
+     <div class="flowFoot"><p>平台状态取自原任务的核验记录。成品入库不代表已在社媒发布。</p><a href="#catalog">查看每日一图 ${icon('arrow-up-right')}</a></div>`;
     root.querySelector('#pickDay').onchange=e=>{selected=e.target.value;options.select?.(selected);draw()};
     root.querySelector('#pullDaily').onclick=()=>load(true);
     root.querySelector('#editDaily').onclick=()=>{
